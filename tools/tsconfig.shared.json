@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["WebWorker", "ES2023"],
+    // Unit tests (daily.test.ts, fight.test.ts) run under node:test, so the
+    // shared project needs the node types. Tests import with explicit `.ts`
+    // extensions because node --experimental-strip-types (ESM) cannot
+    // resolve extensionless relative imports.
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true,
+
+    "outDir": "../dist/types/shared",
+
+    "tsBuildInfoFile": "../dist/types/shared/tsconfig.tsbuildinfo",
+
+    "rootDir": "../src/shared"
+  },
+  "include": ["../src/shared/**/*"],
+  "exclude": []
+}
