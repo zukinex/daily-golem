@@ -20,6 +20,7 @@ import { useGame } from './hooks/useGame';
 import { useMusic } from './hooks/useMusic';
 import { GolemSvg } from './components/GolemSvg';
 import type { GolemVisualState } from './components/GolemSvg';
+import { PlayerSvg } from './components/PlayerSvg';
 import {
   ELEMENT_COLORS,
   getWaypoints,
@@ -87,15 +88,6 @@ const formatDateKey = (dateKey: string): string => {
   if (!y || !m || !d) return dateKey;
   return `${d} ${MONTHS_ID[(m - 1) % 12] ?? ''} ${y}`;
 };
-
-const swordColorForLevel = (level: number): string =>
-  level >= 8
-    ? '#7dd3fc'
-    : level >= 5
-      ? '#f97316'
-      : level >= 2
-        ? '#facc15'
-        : '#d6d3d1';
 
 const telegraphText = (kind: TelegraphKind): string => {
   switch (kind) {
@@ -286,6 +278,14 @@ const FightScreen = ({
   );
   const arenaRef = useRef<HTMLDivElement>(null);
   const endedRef = useRef(false);
+  // Attack animation: incremented on every attack attempt — drives the
+  // player lunge, the sword swing + slash trail, and the golem hit flash.
+  // (The old build had no visible swing at all; the user reported it.)
+  const [attackAnim, setAttackAnim] = useState<{
+    id: number;
+    heavy: boolean;
+  } | null>(null);
+  const [hitFlashKey, setHitFlashKey] = useState(0);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -354,6 +354,10 @@ const FightScreen = ({
 
   const attackBody = (e: ReactMouseEvent) => {
     const pos = arenaClickPos(e);
+    setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
+    if (fight.stamina >= STAMINA_COST_CLICK) {
+      setHitFlashKey((k) => k + 1);
+    }
     setFight((prev) =>
       applyAttack(
         prev,
@@ -368,6 +372,10 @@ const FightScreen = ({
   ) => {
     e.stopPropagation();
     const pos = arenaClickPos(e);
+    setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
+    if (fight.stamina >= STAMINA_COST_CLICK) {
+      setHitFlashKey((k) => k + 1);
+    }
     setFight((prev) =>
       applyAttack(
         prev,
@@ -377,6 +385,13 @@ const FightScreen = ({
     );
   };
   const heavyAttack = () => {
+    setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: true }));
+    if (
+      fight.stamina >= STAMINA_COST_HEAVY &&
+      fight.now >= fight.heavyReadyAt
+    ) {
+      setHitFlashKey((k) => k + 1);
+    }
     setFight((prev) =>
       applyAttack(
         prev,
@@ -507,7 +522,6 @@ const FightScreen = ({
           onClick={attackBody}
         >
           <GolemSvg
-            elementMain={colors.main}
             elementGlow={colors.glow}
             weapon={boss.weapon}
             spikeLeftBroken={fight.spikeLeftHp <= 0}
@@ -515,18 +529,29 @@ const FightScreen = ({
             coreExposed={coreExposed}
             visualState={visualState}
           />
+          {/* hit flash — white radial blink on every landed hit */}
+          {hitFlashKey > 0 && (
+            <div
+              key={hitFlashKey}
+              className="golem-hit-flash pointer-events-none absolute inset-0 z-10 rounded-full"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(255,255,255,0.55), rgba(255,255,255,0) 70%)',
+              }}
+            />
+          )}
           {/* clickable spike targets */}
           {fight.spikeLeftHp > 0 && (
             <button
               aria-label="Serang spike kiri"
-              className="absolute top-[6%] left-[8%] h-[26%] w-[26%] cursor-pointer rounded-full"
+              className="absolute top-[2%] left-[8%] h-[32%] w-[26%] cursor-pointer rounded-full"
               onClick={(e) => attackSpike(e, 'spike-left')}
             />
           )}
           {fight.spikeRightHp > 0 && (
             <button
               aria-label="Serang spike kanan"
-              className="absolute top-[6%] right-[8%] h-[26%] w-[26%] cursor-pointer rounded-full"
+              className="absolute top-[2%] right-[8%] h-[32%] w-[26%] cursor-pointer rounded-full"
               onClick={(e) => attackSpike(e, 'spike-right')}
             />
           )}
@@ -577,45 +602,36 @@ const FightScreen = ({
             {f.text}
           </span>
         ))}
-        {/* player avatar */}
-        <div
-          className="absolute bottom-1 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center"
-          style={{
-            transform: `translateX(-50%) ${dodging ? 'translateY(-10px)' : ''}`,
-          }}
-        >
-          <svg viewBox="0 0 40 48" className="h-12 w-10">
-            <circle
-              cx={20}
-              cy={10}
-              r={7}
-              fill="#d6d3d1"
-              stroke="#44403c"
-              strokeWidth={2}
-            />
-            <rect
-              x={13}
-              y={18}
-              width={14}
-              height={18}
-              rx={5}
-              fill="#78716c"
-              stroke="#44403c"
-              strokeWidth={2}
-            />
-            <line
-              x1={28}
-              y1={20}
-              x2={38}
-              y2={6}
-              stroke={swordColorForLevel(init.player.level)}
-              strokeWidth={4}
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="text-[10px] font-bold text-white">
-            KAMU{dodging ? ' · DODGE!' : ''}
-          </span>
+        {/* player avatar — hooded fighter; lunges toward the golem on
+          every attack, dashes on dodge, bobs while idle */}
+        <div className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2">
+          <div
+            key={attackAnim?.id ?? 0}
+            className={
+              attackAnim
+                ? attackAnim.heavy
+                  ? 'player-lunge-heavy'
+                  : 'player-lunge'
+                : undefined
+            }
+          >
+            <div
+              className={`flex flex-col items-center ${
+                dodging ? 'player-dodging' : 'player-idle'
+              }`}
+            >
+              <div className="h-16 w-14">
+                <PlayerSvg
+                  swingKey={attackAnim?.id ?? 0}
+                  swinging={attackAnim !== null}
+                  heavy={attackAnim?.heavy ?? false}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-white">
+                KAMU{dodging ? ' · DODGE!' : ''}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
