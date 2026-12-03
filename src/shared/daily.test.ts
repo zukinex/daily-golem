@@ -10,8 +10,11 @@ import {
   getBossForDate,
   getTomorrowTeaser,
   getWaypoints,
+  historyEntryFor,
+  insertLeaderboardEntry,
   mulberry32,
   hashString,
+  parseHistoryEntries,
   xpForResult,
   xpToNextLevel,
   levelForTotalXp,
@@ -21,7 +24,10 @@ import {
 
 describe('date helpers', () => {
   it('dateKeyFor uses the UTC date', () => {
-    assert.equal(dateKeyFor(new Date('2026-12-02T00:30:00+07:00')), '2026-12-01');
+    assert.equal(
+      dateKeyFor(new Date('2026-12-02T00:30:00+07:00')),
+      '2026-12-01'
+    );
     assert.equal(dateKeyFor(new Date('2026-12-02T10:00:00Z')), '2026-12-02');
   });
 
@@ -91,11 +97,11 @@ describe('daily boss generator', () => {
     const medium = getBossForDate('2026-12-02');
     const hard = getBossForDate('2026-12-03');
     assert.equal(easy.tier, 'easy');
-    assert.ok(easy.maxHp >= 235 && easy.maxHp <= 265);
+    assert.ok(easy.maxHp >= 1410 && easy.maxHp <= 1590);
     assert.equal(medium.tier, 'medium');
-    assert.ok(medium.maxHp >= 280 && medium.maxHp <= 320);
+    assert.ok(medium.maxHp >= 1680 && medium.maxHp <= 1920);
     assert.equal(hard.tier, 'hard');
-    assert.ok(hard.maxHp >= 325 && hard.maxHp <= 375);
+    assert.ok(hard.maxHp >= 1950 && hard.maxHp <= 2250);
   });
 
   it('tomorrow teaser matches tomorrow boss element + tier', () => {
@@ -130,7 +136,10 @@ describe('seeded RNG', () => {
 
   it('hashString is stable and differs per input', () => {
     assert.equal(hashString('boss:2026-12-05'), hashString('boss:2026-12-05'));
-    assert.notEqual(hashString('boss:2026-12-05'), hashString('boss:2026-12-06'));
+    assert.notEqual(
+      hashString('boss:2026-12-05'),
+      hashString('boss:2026-12-06')
+    );
   });
 });
 
@@ -199,11 +208,31 @@ describe('levels', () => {
   });
 
   it('levelForTotalXp tracks progress across thresholds', () => {
-    assert.deepEqual(levelForTotalXp(0), { level: 1, xpIntoLevel: 0, xpForNextLevel: 100 });
-    assert.deepEqual(levelForTotalXp(99), { level: 1, xpIntoLevel: 99, xpForNextLevel: 100 });
-    assert.deepEqual(levelForTotalXp(100), { level: 2, xpIntoLevel: 0, xpForNextLevel: 150 });
-    assert.deepEqual(levelForTotalXp(249), { level: 2, xpIntoLevel: 149, xpForNextLevel: 150 });
-    assert.deepEqual(levelForTotalXp(250), { level: 3, xpIntoLevel: 0, xpForNextLevel: 200 });
+    assert.deepEqual(levelForTotalXp(0), {
+      level: 1,
+      xpIntoLevel: 0,
+      xpForNextLevel: 100,
+    });
+    assert.deepEqual(levelForTotalXp(99), {
+      level: 1,
+      xpIntoLevel: 99,
+      xpForNextLevel: 100,
+    });
+    assert.deepEqual(levelForTotalXp(100), {
+      level: 2,
+      xpIntoLevel: 0,
+      xpForNextLevel: 150,
+    });
+    assert.deepEqual(levelForTotalXp(249), {
+      level: 2,
+      xpIntoLevel: 149,
+      xpForNextLevel: 150,
+    });
+    assert.deepEqual(levelForTotalXp(250), {
+      level: 3,
+      xpIntoLevel: 0,
+      xpForNextLevel: 200,
+    });
   });
 });
 
@@ -226,12 +255,117 @@ describe('cosmetics', () => {
 describe('score', () => {
   it('win adds the time bonus, loss does not', () => {
     assert.equal(
-      scoreFor({ damageDealt: 300, bestComboMultiplier: 4, timeLeftSec: 120, won: true }),
+      scoreFor({
+        damageDealt: 300,
+        bestComboMultiplier: 4,
+        timeLeftSec: 120,
+        won: true,
+      }),
       300 + 100 + 1200
     );
     assert.equal(
-      scoreFor({ damageDealt: 300, bestComboMultiplier: 4, timeLeftSec: 120, won: false }),
+      scoreFor({
+        damageDealt: 300,
+        bestComboMultiplier: 4,
+        timeLeftSec: 120,
+        won: false,
+      }),
       300 + 100
     );
+  });
+});
+
+describe('fight history', () => {
+  it('historyEntryFor copies result + boss fields', () => {
+    const boss = getBossForDate('2026-12-03');
+    const entry = historyEntryFor({
+      result: { won: true, score: 3205, timeMs: 21_000, damageDealt: 365 },
+      boss,
+      dateKey: '2026-12-03',
+      submittedAt: 1_700_000_000_000,
+    });
+    assert.deepEqual(entry, {
+      dateKey: '2026-12-03',
+      tierName: 'Sulit',
+      elementName: boss.elementName,
+      won: true,
+      score: 3205,
+      timeMs: 21_000,
+      damageDealt: 365,
+      submittedAt: 1_700_000_000_000,
+    });
+  });
+
+  it('parseHistoryEntries keeps valid entries, skips corrupt or incomplete ones', () => {
+    const good = JSON.stringify({
+      dateKey: '2026-12-03',
+      tierName: 'Sulit',
+      elementName: 'Petir',
+      won: true,
+      score: 3205,
+      timeMs: 21_000,
+      damageDealt: 365,
+      submittedAt: 1_700_000_000_000,
+    });
+    const entries = parseHistoryEntries([
+      good,
+      'not json at all',
+      JSON.stringify({ dateKey: '2026-12-02', won: true }),
+      JSON.stringify({
+        dateKey: '2026-12-02',
+        won: false,
+        score: 100,
+        timeMs: 60_000,
+        submittedAt: 1,
+      }),
+    ]);
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0]?.dateKey, '2026-12-03');
+    assert.equal(entries[0]?.score, 3205);
+    // Missing optional fields default to safe values, required ones are enforced.
+    assert.equal(entries[1]?.tierName, '');
+    assert.equal(entries[1]?.damageDealt, 0);
+  });
+});
+
+describe('leaderboard merge', () => {
+  it('inserts a new entry sorted best-first', () => {
+    const board = insertLeaderboardEntry(
+      [
+        { username: 'a', score: 3000, won: true, timeMs: 60_000 },
+        { username: 'b', score: 1000, won: false, timeMs: 120_000 },
+      ],
+      { username: 'c', score: 2000, won: true, timeMs: 90_000 }
+    );
+    assert.deepEqual(
+      board.map((e) => e.username),
+      ['a', 'c', 'b']
+    );
+  });
+
+  it('replaces the same username instead of duplicating, and caps at 10', () => {
+    const existing = Array.from({ length: 10 }, (_, i) => ({
+      username: `u${i}`,
+      score: 1000 - i * 10,
+      won: true,
+      timeMs: 60_000 + i * 1000,
+    }));
+    const board = insertLeaderboardEntry(existing, {
+      username: 'u5',
+      score: 5000,
+      won: true,
+      timeMs: 30_000,
+    });
+    assert.equal(board.length, 10);
+    assert.equal(board[0]?.username, 'u5');
+    assert.equal(board.filter((e) => e.username === 'u5').length, 1);
+  });
+
+  it('faster time breaks a score tie', () => {
+    const board = insertLeaderboardEntry(
+      [{ username: 'a', score: 2000, won: true, timeMs: 90_000 }],
+      { username: 'b', score: 2000, won: true, timeMs: 30_000 }
+    );
+    assert.equal(board[0]?.username, 'b');
   });
 });

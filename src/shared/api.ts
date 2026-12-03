@@ -2,7 +2,7 @@
 // Types only; the server implements them in src/server/routes/api.ts.
 
 import type { BossSpec } from './daily';
-import type { XpBreakdown } from './daily';
+import type { FightHistoryEntry, XpBreakdown } from './daily';
 
 export type LeaderboardEntry = {
   username: string;
@@ -46,6 +46,11 @@ export type InitResponse = {
   leaderboard: LeaderboardEntry[];
   /** Yesterday's fastest winner, shown on today's boss screen. */
   yesterdayChampion: LeaderboardEntry | null;
+  /** Fight history, newest first (max 30). */
+  history: FightHistoryEntry[];
+  /** TEMPORARY testing bypass (server flag): when true, the once-per-day
+      lock is skipped so the user can replay to test fixes. False in production. */
+  allowReplay: boolean;
   /** Tomorrow's boss teaser (element + tier only). */
   tomorrowTeaser: { element: string; elementName: string; tierName: string };
 };

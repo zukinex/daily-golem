@@ -8,8 +8,11 @@
 // - Difficulty rotates every 3 days: easy -> medium -> hard, repeating.
 //   tier = dayNumber % 3, weapon set = floor(dayNumber / 3) % 10.
 //   10 weapon sets = 30 days without a repeated weapon.
-// - HP bands: easy ~250, medium ~300, hard ~350 (exact number + element
-//   jittered by the date seed, so no two same-tier days are identical).
+// - HP bands (retuned 3 Dec 2026 after the playtest: hard 361 HP died in
+//   21s to pure clicks, so HP x6 — fights should last ~2 min for a casual
+//   clicker, and the 50% minion wave gets time to matter): easy ~1500,
+//   medium ~1800, hard ~2100 (exact number + element jittered by the date
+//   seed, so no two same-tier days are identical).
 // - Movement waypoints are also seeded from the date: the golem's
 //   "random-looking" movement is the same pattern for everyone that day.
 // - Light XP is cosmetic ONLY (never adds damage/HP). Level curve:
@@ -71,7 +74,10 @@ export const weaponFor = (tier: Tier, setIndex: number): string | null => {
   if (tier === 'easy') return null;
   const safeIndex =
     ((setIndex % WEAPON_SETS.length) + WEAPON_SETS.length) % WEAPON_SETS.length;
-  const set = WEAPON_SETS[safeIndex] ?? { medium: 'Gada Batu', hard: 'Palu Kristal' };
+  const set = WEAPON_SETS[safeIndex] ?? {
+    medium: 'Gada Batu',
+    hard: 'Palu Kristal',
+  };
   return tier === 'medium' ? set.medium : set.hard;
 };
 
@@ -144,8 +150,8 @@ export const getBossForDate = (dateKey: string): BossSpec => {
   const rng = mulberry32(hashString(`boss:${dateKey}`));
   const elements: Element[] = ['fire', 'ice', 'lightning', 'earth', 'crystal'];
   const element = elements[Math.floor(rng() * elements.length)] ?? 'crystal';
-  const baseHp = tier === 'easy' ? 250 : tier === 'medium' ? 300 : 350;
-  const jitter = tier === 'easy' ? 15 : tier === 'medium' ? 20 : 25;
+  const baseHp = tier === 'easy' ? 1500 : tier === 'medium' ? 1800 : 2100;
+  const jitter = tier === 'easy' ? 90 : tier === 'medium' ? 120 : 150;
   const maxHp = baseHp + Math.floor(rng() * (jitter * 2 + 1)) - jitter;
   const bossDamage =
     (tier === 'easy' ? 8 : tier === 'medium' ? 10 : 12) + (rng() < 0.5 ? 0 : 1);
@@ -165,11 +171,17 @@ export const getBossForDate = (dateKey: string): BossSpec => {
 };
 
 /** Tomorrow's teaser: element + tier name only (no HP/weapon spoilers). */
-export const getTomorrowTeaser = (dateKey: string): { element: Element; elementName: string; tierName: string } => {
+export const getTomorrowTeaser = (
+  dateKey: string
+): { element: Element; elementName: string; tierName: string } => {
   const tomorrow = new Date(`${dateKey}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const boss = getBossForDate(dateKeyFor(tomorrow));
-  return { element: boss.element, elementName: boss.elementName, tierName: boss.tierName };
+  return {
+    element: boss.element,
+    elementName: boss.elementName,
+    tierName: boss.tierName,
+  };
 };
 
 export type Waypoint = {
@@ -252,7 +264,11 @@ export const levelForTotalXp = (totalXp: number): LevelInfo => {
     remaining -= xpToNextLevel(level);
     level += 1;
   }
-  return { level, xpIntoLevel: remaining, xpForNextLevel: xpToNextLevel(level) };
+  return {
+    level,
+    xpIntoLevel: remaining,
+    xpForNextLevel: xpToNextLevel(level),
+  };
 };
 
 export type CosmeticKind = 'sword' | 'arena' | 'title' | 'badge';
@@ -268,16 +284,46 @@ export type Cosmetic = {
 /** Cosmetic unlocks. Levels gate swords/arenas/titles; streaks gate badges. */
 export const COSMETICS: Cosmetic[] = [
   { id: 'sword-gold', kind: 'sword', name: 'Pedang Emas', levelRequired: 2 },
-  { id: 'title-spike-breaker', kind: 'title', name: 'Spike Breaker', levelRequired: 3 },
+  {
+    id: 'title-spike-breaker',
+    kind: 'title',
+    name: 'Spike Breaker',
+    levelRequired: 3,
+  },
   { id: 'arena-night', kind: 'arena', name: 'Arena Malam', levelRequired: 4 },
   { id: 'sword-fire', kind: 'sword', name: 'Pedang Api', levelRequired: 5 },
   { id: 'arena-lava', kind: 'arena', name: 'Arena Lava', levelRequired: 6 },
-  { id: 'title-golem-slayer', kind: 'title', name: 'Golem Slayer', levelRequired: 7 },
+  {
+    id: 'title-golem-slayer',
+    kind: 'title',
+    name: 'Golem Slayer',
+    levelRequired: 7,
+  },
   { id: 'sword-ice', kind: 'sword', name: 'Pedang Es', levelRequired: 8 },
-  { id: 'arena-crystal-cave', kind: 'arena', name: 'Gua Kristal', levelRequired: 9 },
-  { id: 'badge-streak-3', kind: 'badge', name: 'Lencana Streak 3 Hari', streakRequired: 3 },
-  { id: 'badge-streak-7', kind: 'badge', name: 'Lencana Streak 7 Hari', streakRequired: 7 },
-  { id: 'badge-streak-30', kind: 'badge', name: 'Lencana Streak 30 Hari', streakRequired: 30 },
+  {
+    id: 'arena-crystal-cave',
+    kind: 'arena',
+    name: 'Gua Kristal',
+    levelRequired: 9,
+  },
+  {
+    id: 'badge-streak-3',
+    kind: 'badge',
+    name: 'Lencana Streak 3 Hari',
+    streakRequired: 3,
+  },
+  {
+    id: 'badge-streak-7',
+    kind: 'badge',
+    name: 'Lencana Streak 7 Hari',
+    streakRequired: 7,
+  },
+  {
+    id: 'badge-streak-30',
+    kind: 'badge',
+    name: 'Lencana Streak 30 Hari',
+    streakRequired: 30,
+  },
 ];
 
 export const unlockedCosmetics = (level: number, streak: number): Cosmetic[] =>
@@ -300,3 +346,111 @@ export const scoreFor = (input: {
   input.damageDealt +
   input.bestComboMultiplier * 25 +
   (input.won ? input.timeLeftSec * 10 : 0);
+
+// ---------------------------------------------------------------------------
+// Fight history (one entry per accepted submit, newest first, max 30)
+// ---------------------------------------------------------------------------
+
+/** Max fight-history entries kept per player. */
+export const HISTORY_MAX_ENTRIES = 30;
+
+export type FightHistoryEntry = {
+  dateKey: string;
+  tierName: string;
+  elementName: string;
+  won: boolean;
+  score: number;
+  timeMs: number;
+  damageDealt: number;
+  /** Epoch ms of the submit (sorted-set score). */
+  submittedAt: number;
+};
+
+/** Build one history entry from an accepted fight result. */
+export const historyEntryFor = (input: {
+  result: { won: boolean; score: number; timeMs: number; damageDealt: number };
+  boss: BossSpec;
+  dateKey: string;
+  submittedAt: number;
+}): FightHistoryEntry => ({
+  dateKey: input.dateKey,
+  tierName: input.boss.tierName,
+  elementName: input.boss.elementName,
+  won: input.result.won,
+  score: input.result.score,
+  timeMs: input.result.timeMs,
+  damageDealt: input.result.damageDealt,
+  submittedAt: input.submittedAt,
+});
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * Parse stored history members (JSON strings) back into entries.
+ * Corrupt JSON and entries missing required fields are skipped, never crash.
+ */
+export const parseHistoryEntries = (members: string[]): FightHistoryEntry[] => {
+  const out: FightHistoryEntry[] = [];
+  for (const member of members) {
+    let value: unknown;
+    try {
+      value = JSON.parse(member) as unknown;
+    } catch {
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    if (
+      typeof value.dateKey !== 'string' ||
+      typeof value.won !== 'boolean' ||
+      typeof value.score !== 'number' ||
+      typeof value.timeMs !== 'number' ||
+      typeof value.submittedAt !== 'number'
+    ) {
+      continue;
+    }
+    out.push({
+      dateKey: value.dateKey,
+      tierName: typeof value.tierName === 'string' ? value.tierName : '',
+      elementName:
+        typeof value.elementName === 'string' ? value.elementName : '',
+      won: value.won,
+      score: value.score,
+      timeMs: value.timeMs,
+      damageDealt:
+        typeof value.damageDealt === 'number' ? value.damageDealt : 0,
+      submittedAt: value.submittedAt,
+    });
+  }
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// Leaderboard merge (client-side)
+// ---------------------------------------------------------------------------
+
+/** One leaderboard row. Structurally identical to LeaderboardEntry in api.ts. */
+export type BoardEntry = {
+  username: string;
+  score: number;
+  won: boolean;
+  timeMs: number;
+};
+
+/**
+ * Insert (or replace) one entry into a leaderboard: deduped by username,
+ * sorted best-first (score desc, faster time breaks ties), capped at limit.
+ * Used optimistically on the result screen so a just-submitted score shows
+ * immediately even before the server refresh lands.
+ */
+export const insertLeaderboardEntry = (
+  entries: BoardEntry[],
+  entry: BoardEntry,
+  limit = 10
+): BoardEntry[] => {
+  const merged = [
+    ...entries.filter((e) => e.username !== entry.username),
+    entry,
+  ].sort((a, b) => b.score - a.score || a.timeMs - b.timeMs);
+  return merged.slice(0, limit);
+};

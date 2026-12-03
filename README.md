@@ -14,6 +14,9 @@ Satu boss baru tiap hari, sama untuk semua pemain di seluruh dunia. Target kateg
 5. Dodge (cooldown 3 detik, kebal 1 detik) untuk menghindari serangan boss.
 6. Klik shardling kecil untuk menghancurkannya (+5 HP).
 7. Batas waktu 5 menit. Menang = skor masuk leaderboard harian.
+8. Riwayat pertarungan tersimpan (30 hari terakhir) — lihat "Riwayat" di
+   layar lobby/hasil. Musik "Five Armies" menyala saat fight dimulai;
+   tombol Musik di header untuk on/off.
 
 **1 fight per pemain per hari.** Menang = skor terkunci. Kalah = tunggu besok,
 boss baru. HP pemain reset ke 100 tiap hari; yang kebawa cuma streak, XP,
@@ -23,7 +26,8 @@ dan leaderboard.
 
 - Epoch hari 0 = 2026-12-01. `tier = hari mod 3` (mudah → sedang → sulit),
   `set senjata = floor(hari / 3) mod 10` — 10 set senjata = 30 hari tanpa ulang.
-- HP: mudah ~250, sedang ~300, sulit ~350 (angka persis + elemen diacak seed tanggal).
+- HP: mudah ~1500, sedang ~1800, sulit ~2100 (angka persis + elemen diacak seed tanggal).
+  Dinaikkan x6 pada 3 Des 2026 setelah playtest: boss sulit 361 HP mati dalam 21 detik.
 - Elemen harian: Api / Es / Petir / Bumi / Kristal.
 - Senjata golem: mudah selalu tinju kosong; sedang/sulit pakai senjata set hari itu.
 - Gerakan golem dari seed tanggal (sama untuk semua pemain): fase 1 jalan +
@@ -80,5 +84,6 @@ playtest. App tetap private dan tetap lolos syarat.
 ## Kredit
 
 - Game asli: Crystal Golem — Break the Core (Decentraland GAME OVER 2026).
-- Musik asli memakai "Five Armies" oleh Kevin MacLeod (CC-BY 4.0) — belum ada
-  audio di versi Reddit ini; kredit dipertahankan di footer game.
+- Musik: "Five Armies" oleh Kevin MacLeod (CC-BY 4.0) — file `public/music.mp3`
+  (loop 60 detik, sama seperti versi Decentraland); mulai saat fight dimulai
+  (klik pemain = gesture, jadi lolos aturan autoplay browser); kredit di footer game.

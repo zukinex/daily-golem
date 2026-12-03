@@ -5,8 +5,11 @@
 // Balance targets (PLAN.md): average player win rate ~60-70% (target only,
 // NOT measured yet — tune after the 4 Dec playtest). Tunables live here so
 // one file controls the feel of the fight.
+// 3 Dec playtest: hard boss (361 HP) died in 21s to pure clicks, so boss
+// HP in daily.ts was raised x6 (easy 1500 / medium 1800 / hard 2100) to
+// make fights last ~2 min for a casual clicker.
 
-import type { Tier } from './daily';
+import type { BossSpec, Tier, Waypoint } from './daily';
 
 export const PLAYER_MAX_HP = 100;
 export const FIGHT_DURATION_MS = 5 * 60 * 1000;
@@ -69,14 +72,17 @@ export const damageForAttack = (input: {
 }): number => {
   const base = input.heavy ? HEAVY_DAMAGE : CLICK_DAMAGE;
   if (input.target !== 'body') return base * input.comboMultiplier;
-  return base * input.comboMultiplier * (input.coreExposed ? CORE_MULTIPLIER : 1);
+  return (
+    base * input.comboMultiplier * (input.coreExposed ? CORE_MULTIPLIER : 1)
+  );
 };
 
 // ---------------------------------------------------------------------------
 // Surprise moves (PLAN.md §1 — all telegraphed + dodgeable, never instant kill)
 // ---------------------------------------------------------------------------
 
-export type SurpriseKind = 'spawn-minions' | 'lightning' | 'shadow-weapons' | 'fire';
+export type SurpriseKind =
+  'spawn-minions' | 'lightning' | 'shadow-weapons' | 'fire';
 
 export type SurpriseTrigger = {
   kind: SurpriseKind;
@@ -98,7 +104,12 @@ export type SurpriseTrigger = {
 export const surpriseTriggerAt = (input: {
   tier: Tier;
   hpFraction: number;
-  fired: { minions50: boolean; lightning30: boolean; fire20: boolean; shadowAfterMinions: boolean };
+  fired: {
+    minions50: boolean;
+    lightning30: boolean;
+    fire20: boolean;
+    shadowAfterMinions: boolean;
+  };
   /** True once the 50%-HP minion wave has been fully defeated. */
   minionWaveDefeated: boolean;
 }): SurpriseTrigger | null => {
@@ -111,7 +122,11 @@ export const surpriseTriggerAt = (input: {
     return { kind: 'lightning' };
   }
   if (tier === 'hard') {
-    if (fired.minions50 && input.minionWaveDefeated && !fired.shadowAfterMinions) {
+    if (
+      fired.minions50 &&
+      input.minionWaveDefeated &&
+      !fired.shadowAfterMinions
+    ) {
       return { kind: 'shadow-weapons', shadowCount: 7 };
     }
     if (hpFraction <= 0.2 && !fired.fire20) {
@@ -122,7 +137,10 @@ export const surpriseTriggerAt = (input: {
 };
 
 /** Damage of a surprise move if the player fails to dodge it. */
-export const surpriseDamage = (kind: SurpriseKind, bossDamage: number): number => {
+export const surpriseDamage = (
+  kind: SurpriseKind,
+  bossDamage: number
+): number => {
   switch (kind) {
     case 'lightning':
       return bossDamage + 5;
@@ -134,4 +152,467 @@ export const surpriseDamage = (kind: SurpriseKind, bossDamage: number): number =
     case 'spawn-minions':
       return 0;
   }
+};
+
+// ---------------------------------------------------------------------------
+// Fight state machine (pure — no DOM, no timers).
+// Moved here from src/client/game.tsx so the full loop (ticks + attacks)
+// is unit-testable. The client only drives it with a 100ms interval.
+// ---------------------------------------------------------------------------
+
+export type TelegraphKind = 'slam' | 'dash' | 'lightning' | 'fire' | 'shadow';
+export type Telegraph = { kind: TelegraphKind; resolveAt: number };
+export type Shardling = {
+  id: number;
+  x: number;
+  y: number;
+  expireAt: number;
+  wave: boolean;
+};
+export type FloatText = {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  tone: 'dmg' | 'heal' | 'info';
+  bornAt: number;
+};
+
+export type FightState = {
+  status: 'fighting' | 'won' | 'lost';
+  bossHp: number;
+  playerHp: number;
+  spikeLeftHp: number;
+  spikeRightHp: number;
+  hits: number;
+  bestCombo: number;
+  damageDealt: number;
+  shardlingsSmashed: number;
+  shardlings: Shardling[];
+  golemX: number;
+  golemY: number;
+  waypointIndex: number;
+  telegraph: Telegraph | null;
+  nextAttackAt: number;
+  nextMoveAt: number;
+  nextShardlingAt: number;
+  dodgeUntil: number;
+  heavyReadyAt: number;
+  dodgeReadyAt: number;
+  firedMinions50: boolean;
+  firedLightning30: boolean;
+  firedFire20: boolean;
+  firedShadow: boolean;
+  waveActive: boolean;
+  waveRemaining: number;
+  waveDefeated: boolean;
+  startedAt: number;
+  now: number;
+  floats: FloatText[];
+  notice: string;
+  endReason: string;
+  goneUntil: number;
+  nextFloatId: number;
+  nextShardlingId: number;
+};
+
+export const clamp = (v: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, v));
+
+export const initialFight = (
+  boss: BossSpec,
+  waypoints: Waypoint[],
+  now: number
+): FightState => {
+  const start = waypoints[0] ?? { x: 50, y: 30 };
+  return {
+    status: 'fighting',
+    bossHp: boss.maxHp,
+    playerHp: PLAYER_MAX_HP,
+    spikeLeftHp: SPIKE_HP,
+    spikeRightHp: SPIKE_HP,
+    hits: 0,
+    bestCombo: 1,
+    damageDealt: 0,
+    shardlingsSmashed: 0,
+    shardlings: [],
+    golemX: start.x,
+    golemY: start.y,
+    waypointIndex: 0,
+    telegraph: null,
+    nextAttackAt: now + 3_500,
+    nextMoveAt: now + 4_000,
+    nextShardlingAt: now + SHARDLING_FIRST_SPAWN_MS,
+    dodgeUntil: 0,
+    heavyReadyAt: 0,
+    dodgeReadyAt: 0,
+    firedMinions50: false,
+    firedLightning30: false,
+    firedFire20: false,
+    firedShadow: false,
+    waveActive: false,
+    waveRemaining: 0,
+    waveDefeated: false,
+    startedAt: now,
+    now,
+    floats: [],
+    notice: 'Klik golem untuk menyerang!',
+    endReason: '',
+    goneUntil: 0,
+    nextFloatId: 1,
+    nextShardlingId: 1,
+  };
+};
+
+export const spawnShardlings = (
+  state: FightState,
+  count: number,
+  wave: boolean,
+  now: number
+): FightState => {
+  const made: Shardling[] = [];
+  for (let i = 0; i < count; i++) {
+    made.push({
+      id: state.nextShardlingId + i,
+      x: clamp(state.golemX + (Math.random() * 36 - 18), 8, 92),
+      y: clamp(state.golemY + (Math.random() * 24 - 6), 10, 78),
+      expireAt: now + (wave ? 5_000 : 3_500),
+      wave,
+    });
+  }
+  return {
+    ...state,
+    shardlings: [...state.shardlings, ...made],
+    nextShardlingId: state.nextShardlingId + count,
+  };
+};
+
+export const stepFight = (
+  prev: FightState,
+  now: number,
+  boss: BossSpec,
+  waypoints: Waypoint[]
+): FightState => {
+  if (prev.status !== 'fighting') return prev;
+  let s: FightState = { ...prev, now };
+
+  // Time up = loss.
+  if (now - s.startedAt >= FIGHT_DURATION_MS) {
+    return {
+      ...s,
+      status: 'lost',
+      endReason: 'Waktu habis! Golem masih berdiri.',
+    };
+  }
+
+  const hpFraction = s.bossHp / boss.maxHp;
+  const phase = phaseForHpFraction(hpFraction);
+
+  // 1. Surprise moves (only when no telegraph is active).
+  if (!s.telegraph) {
+    const trigger = surpriseTriggerAt({
+      tier: boss.tier,
+      hpFraction,
+      fired: {
+        minions50: s.firedMinions50,
+        lightning30: s.firedLightning30,
+        fire20: s.firedFire20,
+        shadowAfterMinions: s.firedShadow,
+      },
+      minionWaveDefeated: s.waveDefeated,
+    });
+    if (trigger) {
+      if (trigger.kind === 'spawn-minions') {
+        const count = trigger.minionCount ?? 3;
+        s = spawnShardlings(s, count, true, now);
+        s = {
+          ...s,
+          firedMinions50: true,
+          waveActive: true,
+          waveRemaining: count,
+          waveDefeated: false,
+          notice: `Golem memanggil ${count} minion! Hancurkan mereka!`,
+        };
+      } else if (trigger.kind === 'lightning') {
+        s = {
+          ...s,
+          firedLightning30: true,
+          telegraph: { kind: 'lightning', resolveAt: now + TELEGRAPH_MS },
+          notice: 'PETIR! Golem memukul tanah — DODGE!',
+        };
+      } else if (trigger.kind === 'fire') {
+        s = {
+          ...s,
+          firedFire20: true,
+          telegraph: { kind: 'fire', resolveAt: now + TELEGRAPH_MS },
+          notice: 'JURUS API! DODGE!',
+        };
+      } else if (trigger.kind === 'shadow-weapons') {
+        s = {
+          ...s,
+          firedShadow: true,
+          telegraph: { kind: 'shadow', resolveAt: now + TELEGRAPH_MS },
+          notice: 'Senjata bayangan melayang! DODGE!',
+        };
+      }
+    }
+  }
+
+  // 2. Resolve an expired telegraph.
+  if (s.telegraph && now >= s.telegraph.resolveAt) {
+    const kind = s.telegraph.kind;
+    const dodged = now < s.dodgeUntil;
+    let damage = 0;
+    if (kind === 'slam' || kind === 'dash') damage = boss.bossDamage;
+    else if (kind === 'lightning')
+      damage = surpriseDamage('lightning', boss.bossDamage);
+    else if (kind === 'fire') damage = surpriseDamage('fire', boss.bossDamage);
+    else if (kind === 'shadow')
+      damage = surpriseDamage('shadow-weapons', boss.bossDamage);
+    if (dodged) {
+      s = { ...s, telegraph: null, notice: 'Dodge! Serangan dihindari.' };
+    } else {
+      s = {
+        ...s,
+        telegraph: null,
+        playerHp: Math.max(0, s.playerHp - damage),
+        hits: 0,
+        notice: `Kena ${damage} damage! Combo reset.`,
+      };
+    }
+    s = { ...s, nextAttackAt: now + (BOSS_ATTACK_MS[phase] ?? 3_000) };
+    if (s.playerHp <= 0) {
+      return { ...s, status: 'lost', endReason: 'HP kamu habis!' };
+    }
+  }
+
+  // 3. Schedule the next boss attack (slam; phase 2 dashes at the player).
+  if (!s.telegraph && now >= s.nextAttackAt) {
+    if (phase === 2) {
+      s = {
+        ...s,
+        telegraph: { kind: 'dash', resolveAt: now + TELEGRAPH_MS },
+        golemX: 50,
+        golemY: 72,
+        notice: 'Golem menerjang ke arahmu! DODGE!',
+      };
+    } else {
+      s = {
+        ...s,
+        telegraph: { kind: 'slam', resolveAt: now + TELEGRAPH_MS },
+        notice:
+          phase === 3
+            ? 'Golem melompat! Akan menghantam tanah — DODGE!'
+            : 'Golem akan menyerang! DODGE!',
+      };
+    }
+  }
+
+  // 4. Movement between seeded waypoints (phase 3 teleports).
+  if (now >= s.nextMoveAt) {
+    const interval = phase === 1 ? 4_000 : phase === 2 ? 3_000 : 2_500;
+    if (phase === 3) {
+      const idx = Math.floor(Math.random() * waypoints.length);
+      const point = waypoints[idx] ?? { x: 50, y: 30 };
+      s = {
+        ...s,
+        waypointIndex: idx,
+        golemX: point.x,
+        golemY: point.y,
+        goneUntil: now + 350,
+        nextMoveAt: now + interval,
+      };
+    } else {
+      const idx = (s.waypointIndex + 1) % waypoints.length;
+      const point = waypoints[idx] ?? { x: 50, y: 30 };
+      s = {
+        ...s,
+        waypointIndex: idx,
+        golemX: point.x,
+        golemY: point.y,
+        nextMoveAt: now + interval,
+      };
+    }
+  }
+
+  // 5. Ambient shardling spawn.
+  if (
+    now >= s.nextShardlingAt &&
+    s.shardlings.length < SHARDLING_MAX_LIVE &&
+    now - s.startedAt >= SHARDLING_FIRST_SPAWN_MS
+  ) {
+    s = spawnShardlings(s, 1, false, now);
+    s = { ...s, nextShardlingAt: now + (SHARDLING_SPAWN_MS[phase] ?? 12_000) };
+  }
+
+  // 6. Shardlings that reach the player deal damage, then disappear.
+  // Wave minions that expire (not smashed) still end the wave: the wave is
+  // over either way, so the shadow-weapons trigger can fire afterwards.
+  // (Before this fix an ignored wave left waveActive stuck true forever and
+  // waveDefeated false, so shadow weapons could never trigger.)
+  const expired = s.shardlings.filter((sh) => now >= sh.expireAt);
+  if (expired.length > 0) {
+    const dodged = now < s.dodgeUntil;
+    const damage = dodged ? 0 : expired.length * SHARDLING_DAMAGE;
+    const expiredWave = expired.filter((sh) => sh.wave).length;
+    let waveRemaining = s.waveRemaining;
+    let waveActive = s.waveActive;
+    let waveDefeated = s.waveDefeated;
+    if (s.waveActive && expiredWave > 0) {
+      waveRemaining = Math.max(0, waveRemaining - expiredWave);
+      if (waveRemaining <= 0) {
+        waveActive = false;
+        waveDefeated = true;
+      }
+    }
+    const waveJustEnded = s.waveActive && !waveActive;
+    s = {
+      ...s,
+      shardlings: s.shardlings.filter((sh) => now < sh.expireAt),
+      playerHp: Math.max(0, s.playerHp - damage),
+      hits: damage > 0 ? 0 : s.hits,
+      waveRemaining,
+      waveActive,
+      waveDefeated,
+      notice: waveJustEnded
+        ? 'Gelombang minion selesai!'
+        : dodged
+          ? 'Dodge! Shardling tidak kena.'
+          : `Shardling menyerang! -${damage} HP.`,
+    };
+    if (s.playerHp <= 0) {
+      return { ...s, status: 'lost', endReason: 'HP kamu habis!' };
+    }
+  }
+
+  // 7. Fade old floating damage numbers.
+  s = { ...s, floats: s.floats.filter((f) => now - f.bornAt < 900) };
+
+  return s;
+};
+
+export const applyAttack = (
+  prev: FightState,
+  input: {
+    target: AttackTarget;
+    heavy: boolean;
+    now: number;
+    x: number;
+    y: number;
+  },
+  waypoints: Waypoint[]
+): FightState => {
+  if (prev.status !== 'fighting') return prev;
+  if (input.heavy && input.now < prev.heavyReadyAt) return prev;
+  const multiplier = comboMultiplierForHits(prev.hits);
+  const coreExposed = prev.spikeLeftHp <= 0 && prev.spikeRightHp <= 0;
+  const damage = damageForAttack({
+    heavy: input.heavy,
+    comboMultiplier: multiplier,
+    target: input.target,
+    coreExposed,
+  });
+  let s: FightState = {
+    ...prev,
+    hits: prev.hits + 1,
+    bestCombo: Math.max(prev.bestCombo, multiplier),
+    floats: [
+      ...prev.floats,
+      {
+        id: prev.nextFloatId,
+        x: input.x,
+        y: input.y,
+        text: `-${damage}`,
+        tone: 'dmg' as const,
+        bornAt: input.now,
+      },
+    ],
+    nextFloatId: prev.nextFloatId + 1,
+  };
+  if (input.heavy) s = { ...s, heavyReadyAt: input.now + HEAVY_COOLDOWN_MS };
+  if (input.target === 'body') {
+    s = {
+      ...s,
+      bossHp: Math.max(0, s.bossHp - damage),
+      damageDealt: s.damageDealt + damage,
+    };
+  } else {
+    const wasLeft = input.target === 'spike-left';
+    const prevSpikeHp = wasLeft ? prev.spikeLeftHp : prev.spikeRightHp;
+    const remaining = Math.max(0, prevSpikeHp - damage);
+    s = wasLeft
+      ? { ...s, spikeLeftHp: remaining }
+      : { ...s, spikeRightHp: remaining };
+    if (remaining <= 0 && prevSpikeHp > 0) {
+      const bothBroken = s.spikeLeftHp <= 0 && s.spikeRightHp <= 0;
+      // The golem leaps back when a spike breaks.
+      const idx = (s.waypointIndex + 3) % waypoints.length;
+      const point = waypoints[idx] ?? { x: 50, y: 30 };
+      s = {
+        ...s,
+        waypointIndex: idx,
+        golemX: point.x,
+        golemY: point.y,
+        nextMoveAt: input.now + 2_500,
+        notice: bothBroken
+          ? 'Spike pecah! Core emas terbuka — damage badan 2x!'
+          : 'Spike pecah! Golem mundur.',
+      };
+    }
+  }
+  if (s.bossHp <= 0) {
+    return { ...s, status: 'won', endReason: 'Golem kalah!' };
+  }
+  return s;
+};
+
+export const applyDodge = (prev: FightState, now: number): FightState => {
+  if (prev.status !== 'fighting' || now < prev.dodgeReadyAt) return prev;
+  return {
+    ...prev,
+    dodgeUntil: now + DODGE_WINDOW_MS,
+    dodgeReadyAt: now + DODGE_COOLDOWN_MS,
+    notice: 'Dodge!',
+  };
+};
+
+export const applySmash = (
+  prev: FightState,
+  id: number,
+  now: number
+): FightState => {
+  if (prev.status !== 'fighting') return prev;
+  const target = prev.shardlings.find((sh) => sh.id === id);
+  if (!target) return prev;
+  let s: FightState = {
+    ...prev,
+    shardlings: prev.shardlings.filter((sh) => sh.id !== id),
+    playerHp: Math.min(PLAYER_MAX_HP, prev.playerHp + SHARDLING_HEAL),
+    shardlingsSmashed: prev.shardlingsSmashed + 1,
+    floats: [
+      ...prev.floats,
+      {
+        id: prev.nextFloatId,
+        x: target.x,
+        y: target.y,
+        text: `+${SHARDLING_HEAL} HP`,
+        tone: 'heal' as const,
+        bornAt: now,
+      },
+    ],
+    nextFloatId: prev.nextFloatId + 1,
+  };
+  if (target.wave) {
+    const remaining = s.waveRemaining - 1;
+    s = { ...s, waveRemaining: remaining };
+    if (remaining <= 0) {
+      s = {
+        ...s,
+        waveActive: false,
+        waveDefeated: true,
+        notice: 'Semua minion kalah!',
+      };
+    }
+  }
+  return s;
 };

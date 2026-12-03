@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FightResult, InitResponse, SubmitResultResponse } from '../../shared/api';
+import type {
+  FightResult,
+  InitResponse,
+  SubmitResultResponse,
+} from '../../shared/api';
 
 export type GameInit =
   | { status: 'loading' }
@@ -30,7 +34,10 @@ export const useGame = () => {
       .catch((err: unknown) => {
         if (!cancelled) {
           console.error('Failed to init Daily Golem', err);
-          setInit({ status: 'error', message: 'Gagal memuat Daily Golem. Coba lagi.' });
+          setInit({
+            status: 'error',
+            message: 'Gagal memuat Daily Golem. Coba lagi.',
+          });
         }
       });
     return () => {
@@ -45,7 +52,22 @@ export const useGame = () => {
       .then((data) => setInit({ status: 'ready', data }))
       .catch((err: unknown) => {
         console.error('Failed to init Daily Golem', err);
-        setInit({ status: 'error', message: 'Gagal memuat Daily Golem. Coba lagi.' });
+        setInit({
+          status: 'error',
+          message: 'Gagal memuat Daily Golem. Coba lagi.',
+        });
+      });
+  }, [fetchInit]);
+
+  // Re-fetch init WITHOUT the loading flash (e.g. after a submit, so the
+  // result screen shows the fresh leaderboard instead of the pre-fight one).
+  const refresh = useCallback((): Promise<void> => {
+    return fetchInit()
+      .then((data) => {
+        setInit({ status: 'ready', data });
+      })
+      .catch((err: unknown) => {
+        console.error('Failed to refresh Daily Golem', err);
       });
   }, [fetchInit]);
 
@@ -59,7 +81,8 @@ export const useGame = () => {
           body: JSON.stringify(result),
         });
         const data = (await res.json()) as SubmitResultResponse;
-        if (data.type !== 'submit-result') throw new Error('Unexpected response');
+        if (data.type !== 'submit-result')
+          throw new Error('Unexpected response');
         return data;
       } catch (err) {
         console.error('Failed to submit result', err);
@@ -71,5 +94,5 @@ export const useGame = () => {
     []
   );
 
-  return { init, reload, submitResult, submitting } as const;
+  return { init, reload, refresh, submitResult, submitting } as const;
 };
