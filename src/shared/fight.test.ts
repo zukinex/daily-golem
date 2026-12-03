@@ -15,6 +15,10 @@ import {
   CLICK_DAMAGE,
   HEAVY_DAMAGE,
   CORE_MULTIPLIER,
+  STAMINA_COST_CLICK,
+  STAMINA_COST_HEAVY,
+  STAMINA_MAX,
+  STAMINA_REGEN_PER_SEC,
 } from './fight.ts';
 
 describe('phases', () => {
@@ -206,6 +210,189 @@ describe('surprise triggers', () => {
     assert.equal(surpriseDamage('fire', 10), 20);
     assert.equal(surpriseDamage('shadow-weapons', 12), 17);
     assert.equal(surpriseDamage('spawn-minions', 10), 0);
+  });
+});
+
+describe('stamina (3 Dec: spam-clicking must not win)', () => {
+  it('fight starts with a full stamina bar', () => {
+    const boss = getBossForDate('2026-12-03');
+    const state = initialFight(boss, getWaypoints('2026-12-03'), 0);
+    assert.equal(state.stamina, STAMINA_MAX);
+  });
+
+  it('a click costs 10, a heavy costs 25', () => {
+    const boss = getBossForDate('2026-12-03');
+    const waypoints = getWaypoints('2026-12-03');
+    const start = initialFight(boss, waypoints, 0);
+    const afterClick = applyAttack(
+      start,
+      { target: 'body', heavy: false, now: 0, x: 50, y: 40 },
+      waypoints
+    );
+    assert.equal(afterClick.stamina, STAMINA_MAX - STAMINA_COST_CLICK);
+    const afterHeavy = applyAttack(
+      afterClick,
+      { target: 'body', heavy: true, now: 0, x: 50, y: 40 },
+      waypoints
+    );
+    assert.equal(
+      afterHeavy.stamina,
+      STAMINA_MAX - STAMINA_COST_CLICK - STAMINA_COST_HEAVY
+    );
+  });
+
+  it('an attack with too little stamina is a whiff: 0 damage, no combo, no stamina spent', () => {
+    const boss = getBossForDate('2026-12-03');
+    const waypoints = getWaypoints('2026-12-03');
+    const start = { ...initialFight(boss, waypoints, 0), stamina: 5 };
+    const after = applyAttack(
+      start,
+      { target: 'body', heavy: false, now: 0, x: 50, y: 40 },
+      waypoints
+    );
+    assert.equal(after.bossHp, start.bossHp);
+    assert.equal(after.damageDealt, 0);
+    assert.equal(after.hits, 0);
+    assert.equal(after.stamina, 5);
+    assert.equal(after.floats[0]?.text, 'STAMINA HABIS');
+    assert.equal(after.notice, 'KEHABISAN STAMINA! Tunggu stamina pulih...');
+  });
+
+  it('stamina regenerates in stepFight (5/s, capped at max)', () => {
+    const boss = getBossForDate('2026-12-03');
+    const waypoints = getWaypoints('2026-12-03');
+    const start = { ...initialFight(boss, waypoints, 0), stamina: 50 };
+    const after1s = stepFight(start, 1_000, boss, waypoints);
+    assert.equal(after1s.stamina, 50 + STAMINA_REGEN_PER_SEC);
+    const nearFull = { ...start, stamina: 98 };
+    const capped = stepFight(nearFull, 1_000, boss, waypoints);
+    assert.equal(capped.stamina, STAMINA_MAX);
+  });
+
+  it('spam-clicking (100ms) exhausts stamina and cannot win in 45s on hard', () => {
+    const boss = getBossForDate('2026-12-03');
+    assert.equal(boss.tier, 'hard');
+    const waypoints = getWaypoints('2026-12-03');
+    let state = initialFight(boss, waypoints, 0);
+    let now = 0;
+    let nextClickAt = 0;
+    let nextSmashAt = 0;
+    let minStamina = state.stamina;
+    // The 3 Dec playtest pace, but faster: a click every 100ms, dodge,
+    // smash shardlings — the old build won this in ~19s.
+    while (state.status === 'fighting' && now <= 45_000) {
+      if (
+        state.telegraph &&
+        now >= state.telegraph.resolveAt - 900 &&
+        now >= state.dodgeReadyAt
+      ) {
+        state = applyDodge(state, now);
+      }
+      if (state.shardlings.length > 0 && now >= nextSmashAt) {
+        const target = state.shardlings[0];
+        if (target) {
+          state = applySmash(state, target.id, now);
+          nextSmashAt = now + 500;
+        }
+      }
+      if (now >= nextClickAt) {
+        state = applyAttack(
+          state,
+          { target: 'body', heavy: false, now, x: 50, y: 40 },
+          waypoints
+        );
+        nextClickAt = now + 100;
+        if (state.status !== 'fighting') break;
+      }
+      now += 100;
+      state = stepFight(state, now, boss, waypoints);
+      minStamina = Math.min(minStamina, state.stamina);
+    }
+    assert.ok(
+      minStamina < STAMINA_COST_CLICK,
+      `spam should exhaust stamina, min was ${minStamina}`
+    );
+    assert.equal(
+      state.status,
+      'fighting',
+      'a spam-clicker must not win hard in 45s anymore'
+    );
+    assert.ok(
+      state.damageDealt < 1500,
+      `spam damage should be stamina-capped, got ${state.damageDealt}`
+    );
+  });
+});
+
+describe('stamina fight length (sensible player)', () => {
+  /**
+   * A rhythmic player: attacks whenever stamina allows (click every
+   * 200ms attempt), heavy when ready + affordable, dodges telegraphs,
+   * smashes shardlings. Returns the fight outcome + duration.
+   */
+  const simulateSensiblePlayer = (dateKey: string, maxMs = 300_000) => {
+    const boss = getBossForDate(dateKey);
+    const waypoints = getWaypoints(dateKey);
+    let state = initialFight(boss, waypoints, 0);
+    let now = 0;
+    let nextClickAt = 0;
+    let nextHeavyAt = 0;
+    let nextSmashAt = 0;
+    while (state.status === 'fighting' && now <= maxMs) {
+      if (
+        state.telegraph &&
+        now >= state.telegraph.resolveAt - 900 &&
+        now >= state.dodgeReadyAt
+      ) {
+        state = applyDodge(state, now);
+      }
+      if (state.shardlings.length > 0 && now >= nextSmashAt) {
+        const target = state.shardlings[0];
+        if (target) {
+          state = applySmash(state, target.id, now);
+          nextSmashAt = now + 500;
+        }
+      }
+      if (now >= nextClickAt) {
+        const wantHeavy =
+          now >= nextHeavyAt && state.stamina >= STAMINA_COST_HEAVY;
+        const wantClick = state.stamina >= STAMINA_COST_CLICK;
+        if (wantHeavy || wantClick) {
+          state = applyAttack(
+            state,
+            { target: 'body', heavy: wantHeavy, now, x: 50, y: 40 },
+            waypoints
+          );
+          nextClickAt = now + 200;
+          if (wantHeavy) nextHeavyAt = now + 5_000;
+          if (state.status !== 'fighting') break;
+        } else {
+          // Out of stamina — wait for regen instead of spamming whiffs.
+          nextClickAt = now + 500;
+        }
+      }
+      now += 100;
+      state = stepFight(state, now, boss, waypoints);
+    }
+    return { state, durationMs: now };
+  };
+
+  it('hard: a sensible player wins in about 2 minutes (60-240s)', () => {
+    const { state, durationMs } = simulateSensiblePlayer('2026-12-03');
+    assert.equal(state.status, 'won', 'hard should stay winnable');
+    assert.ok(
+      durationMs >= 60_000 && durationMs <= 240_000,
+      `hard fight should last ~2 min, took ${durationMs / 1000}s`
+    );
+  });
+
+  it('easy: a sensible player wins comfortably inside the 5-min limit', () => {
+    const { state, durationMs } = simulateSensiblePlayer('2026-12-04');
+    assert.equal(state.status, 'won', 'easy must stay winnable');
+    assert.ok(
+      durationMs <= 240_000,
+      `easy fight should finish well inside 5 min, took ${durationMs / 1000}s`
+    );
   });
 });
 

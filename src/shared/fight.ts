@@ -8,6 +8,11 @@
 // 3 Dec playtest: hard boss (361 HP) died in 21s to pure clicks, so boss
 // HP in daily.ts was raised x6 (easy 1500 / medium 1800 / hard 2100) to
 // make fights last ~2 min for a casual clicker.
+// Calibration sim (3 Dec, after the HP x6): that was NOT enough — a perfect
+// spam-clicker still won hard in 19s (300ms pace) / 30s (500ms pace),
+// because combo x4 + exposed core 2x makes each click worth up to 80 dmg.
+// So attacks now cost stamina (below): sustained DPS is capped at the
+// regen rate, and spam-clicking gains nothing over a rhythmic pace.
 
 import type { BossSpec, Tier, Waypoint } from './daily';
 
@@ -17,6 +22,34 @@ export const CLICK_DAMAGE = 10;
 export const HEAVY_DAMAGE = 25;
 export const HEAVY_COOLDOWN_MS = 5_000;
 export const DODGE_COOLDOWN_MS = 3_000;
+
+// ---------------------------------------------------------------------------
+// Stamina (3 Dec 2026): every attack costs stamina, it regenerates over
+// time, and an attack with too little stamina deals 0 damage (a "whiff").
+// Tuning, from the calibration sim (hard 2166 HP, spikes 2x30 HP):
+// - Average click over a full fight is ~40 dmg (combo ramp x1->x4, core 2x
+//   after both spikes break), so ~56 clicks are needed on hard.
+// - Click 10 / heavy 25 costs, regen 5/s -> sustainable 0.5 clicks/s,
+//   i.e. ~18 dmg/s sustained -> hard lands at ~2 min (56 clicks x 10
+//   stamina = 560; regen over 120s = 600 + the starting 100).
+// - A spam-clicker bursts the full bar in ~5s (10 clicks) then whiffs
+//   until it regens — same ~18 dmg/s average, so spamming gains nothing.
+// - Heavy is exactly as stamina-efficient as clicks (25 dmg / 25 stamina
+//   = 10 dmg / 10 stamina, both scaled by combo + core), so it stays a
+//   burst tool, not an exploit. Its 5s cooldown also bounds it to 5/s.
+// - Easy (1487 HP) needs ~34 clicks (~340 stamina): a casual player
+//   clicking ~1/s bursts, waits, bursts, and still wins in ~90-120s.
+// - The 5-min limit is never threatened by stamina alone (300s of regen
+//   = 1500 stamina, far above the ~560 a hard fight needs).
+// ---------------------------------------------------------------------------
+/** Stamina bar size. */
+export const STAMINA_MAX = 100;
+/** Stamina cost of one click attack. */
+export const STAMINA_COST_CLICK = 10;
+/** Stamina cost of one heavy attack. */
+export const STAMINA_COST_HEAVY = 25;
+/** Stamina regenerated per second (also while the player is idle). */
+export const STAMINA_REGEN_PER_SEC = 5;
 /** Invulnerability window after a dodge. */
 export const DODGE_WINDOW_MS = 1_000;
 export const SPIKE_HP = 30;
@@ -184,6 +217,8 @@ export type FightState = {
   playerHp: number;
   spikeLeftHp: number;
   spikeRightHp: number;
+  /** Stamina bar 0..STAMINA_MAX — every attack costs, it regens over time. */
+  stamina: number;
   hits: number;
   bestCombo: number;
   damageDealt: number;
@@ -231,6 +266,7 @@ export const initialFight = (
     playerHp: PLAYER_MAX_HP,
     spikeLeftHp: SPIKE_HP,
     spikeRightHp: SPIKE_HP,
+    stamina: STAMINA_MAX,
     hits: 0,
     bestCombo: 1,
     damageDealt: 0,
@@ -295,6 +331,16 @@ export const stepFight = (
 ): FightState => {
   if (prev.status !== 'fighting') return prev;
   let s: FightState = { ...prev, now };
+
+  // 0. Stamina regenerates with elapsed time (100ms client ticks).
+  const dtSec = Math.max(0, (now - prev.now) / 1000);
+  s = {
+    ...s,
+    stamina: Math.min(
+      STAMINA_MAX,
+      s.stamina + STAMINA_REGEN_PER_SEC * dtSec
+    ),
+  };
 
   // Time up = loss.
   if (now - s.startedAt >= FIGHT_DURATION_MS) {
@@ -504,6 +550,28 @@ export const applyAttack = (
 ): FightState => {
   if (prev.status !== 'fighting') return prev;
   if (input.heavy && input.now < prev.heavyReadyAt) return prev;
+  // Stamina gate: an attack that cannot be paid for is a whiff — 0 damage,
+  // no combo built, no stamina spent. The float + notice tell the player
+  // why their clicks stopped landing (the UI bar flashes red too).
+  const staminaCost = input.heavy ? STAMINA_COST_HEAVY : STAMINA_COST_CLICK;
+  if (prev.stamina < staminaCost) {
+    return {
+      ...prev,
+      floats: [
+        ...prev.floats,
+        {
+          id: prev.nextFloatId,
+          x: input.x,
+          y: input.y,
+          text: 'STAMINA HABIS',
+          tone: 'info' as const,
+          bornAt: input.now,
+        },
+      ],
+      nextFloatId: prev.nextFloatId + 1,
+      notice: 'KEHABISAN STAMINA! Tunggu stamina pulih...',
+    };
+  }
   const multiplier = comboMultiplierForHits(prev.hits);
   const coreExposed = prev.spikeLeftHp <= 0 && prev.spikeRightHp <= 0;
   const damage = damageForAttack({
@@ -514,6 +582,7 @@ export const applyAttack = (
   });
   let s: FightState = {
     ...prev,
+    stamina: prev.stamina - staminaCost,
     hits: prev.hits + 1,
     bestCombo: Math.max(prev.bestCombo, multiplier),
     floats: [

@@ -31,6 +31,9 @@ import {
   CORE_MULTIPLIER,
   FIGHT_DURATION_MS,
   PLAYER_MAX_HP,
+  STAMINA_COST_CLICK,
+  STAMINA_COST_HEAVY,
+  STAMINA_MAX,
   applyAttack,
   applyDodge,
   applySmash,
@@ -250,8 +253,9 @@ const LobbyScreen = ({
         Lawan Golem Hari Ini
       </button>
       <p className="max-w-md text-center text-xs text-gray-400">
-        1 fight per hari · klik golem untuk menyerang · pecahkan 2 spike untuk
-        membuka core emas · 5 menit · dodge untuk menghindar
+        1 fight per hari · klik golem untuk menyerang (pakai stamina) ·
+        pecahkan 2 spike untuk membuka core emas · 5 menit · dodge untuk
+        menghindar
       </p>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
@@ -328,6 +332,8 @@ const FightScreen = ({
   );
   const comboMultiplier = comboMultiplierForHits(fight.hits);
   const dodging = fight.now < fight.dodgeUntil;
+  // Exhausted = not enough stamina for even one click: attacks whiff.
+  const staminaExhausted = fight.stamina < STAMINA_COST_CLICK;
   const visualState: GolemVisualState =
     fight.status === 'lost' || fight.status === 'won'
       ? 'dead'
@@ -431,6 +437,34 @@ const FightScreen = ({
             style={{ width: `${(fight.playerHp / PLAYER_MAX_HP) * 100}%` }}
           />
         </div>
+        {/* stamina bar — attacks cost stamina, it regens over time */}
+        <div className="mt-1 flex items-center gap-2">
+          <span className="w-14 shrink-0 text-xs font-bold text-amber-300">
+            Stamina
+          </span>
+          <div className="h-3 flex-1 overflow-hidden rounded bg-stone-700">
+            <div
+              className={`h-full transition-all duration-200 ${
+                staminaExhausted ? 'animate-pulse bg-red-500' : 'bg-amber-400'
+              }`}
+              style={{ width: `${(fight.stamina / STAMINA_MAX) * 100}%` }}
+            />
+          </div>
+          <span
+            className={`shrink-0 text-xs font-bold ${
+              staminaExhausted ? 'animate-pulse text-red-400' : 'text-gray-300'
+            }`}
+          >
+            {staminaExhausted
+              ? 'HABIS!'
+              : `${Math.floor(fight.stamina)}/${STAMINA_MAX}`}
+          </span>
+        </div>
+        {staminaExhausted && (
+          <p className="animate-pulse text-center text-xs font-bold text-red-400">
+            KEHABISAN STAMINA! Serangan tidak kena damage — tunggu bar pulih.
+          </p>
+        )}
       </div>
 
       {/* Arena */}
@@ -593,7 +627,9 @@ const FightScreen = ({
         <button
           onClick={heavyAttack}
           disabled={
-            fight.now < fight.heavyReadyAt || fight.status !== 'fighting'
+            fight.now < fight.heavyReadyAt ||
+            fight.stamina < STAMINA_COST_HEAVY ||
+            fight.status !== 'fighting'
           }
           className="flex-1 cursor-pointer rounded-full bg-amber-600 px-4 py-3 font-bold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -616,9 +652,10 @@ const FightScreen = ({
         </button>
       </div>
       <p className="max-w-md text-center text-xs text-gray-400">
-        Klik golem = serang (10 dmg) · klik spike kristal di bahu untuk
-        memecahkannya · klik shardling kecil untuk menghancurkannya (+5 HP) ·
-        core emas terbuka = damage badan {CORE_MULTIPLIER}x!
+        Klik golem = serang (10 dmg, pakai 10 stamina) · klik spike kristal di
+        bahu untuk memecahkannya · klik shardling kecil untuk menghancurkannya
+        (+5 HP) · core emas terbuka = damage badan {CORE_MULTIPLIER}x! ·
+        stamina habis = serangan tidak kena damage, tunggu bar pulih.
       </p>
     </div>
   );
