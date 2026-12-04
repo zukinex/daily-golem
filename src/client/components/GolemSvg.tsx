@@ -41,8 +41,9 @@ const weaponColor = (weapon: string): string => {
   return '#d6d3d1';
 };
 
-/** Simplified weapon shape, drawn upward from the golem's right fist. */
-const WeaponShape = ({ weapon }: { weapon: string }) => {
+/** Simplified weapon shape, drawn upward from the golem's right fist.
+ * Exported so GolemSprite can reuse it as an overlay over the sprite. */
+export const WeaponShape = ({ weapon }: { weapon: string }) => {
   const fill = weaponColor(weapon);
   const stroke = '#44403c';
   const props = { fill, stroke, strokeWidth: 2, strokeLinejoin: 'round' as const };

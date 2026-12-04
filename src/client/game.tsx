@@ -18,9 +18,14 @@ import { createRoot } from 'react-dom/client';
 import { showShareSheet, showToast } from '@devvit/web/client';
 import { useGame } from './hooks/useGame';
 import { useMusic } from './hooks/useMusic';
-import { GolemSvg } from './components/GolemSvg';
+import { GolemSprite } from './components/GolemSprite';
 import type { GolemVisualState } from './components/GolemSvg';
-import { PlayerSvg } from './components/PlayerSvg';
+import { PlayerSprite } from './components/PlayerSprite';
+import {
+  GOLEM_SPRITE_URLS,
+  SPRITE_URLS,
+  preloadSprites,
+} from './components/spriteAssets';
 import {
   ELEMENT_COLORS,
   getWaypoints,
@@ -286,6 +291,17 @@ const FightScreen = ({
     heavy: boolean;
   } | null>(null);
   const [hitFlashKey, setHitFlashKey] = useState(0);
+  // Option B sprites: lazy-load at fight start (never in the lobby /
+  // splash). The SVG fallback shows until each image is ready, and the
+  // fight never waits on them.
+  const [arenaBgFailed, setArenaBgFailed] = useState(false);
+  useEffect(() => {
+    preloadSprites([
+      ...GOLEM_SPRITE_URLS,
+      SPRITE_URLS.playerIdle,
+      SPRITE_URLS.arenaBg,
+    ]);
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -491,6 +507,18 @@ const FightScreen = ({
           background: `radial-gradient(ellipse at 50% 80%, ${colors.main}22, #1c1917 70%)`,
         }}
       >
+        {/* Option B painted arena — the old gradient stays underneath
+          as fallback if the image fails to load. */}
+        {!arenaBgFailed && (
+          <img
+            src={SPRITE_URLS.arenaBg}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            onError={() => setArenaBgFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
+        )}
         {/* rune ring */}
         <div
           className="pointer-events-none absolute rounded-full border-2 opacity-40"
@@ -521,7 +549,7 @@ const FightScreen = ({
           }}
           onClick={attackBody}
         >
-          <GolemSvg
+          <GolemSprite
             elementGlow={colors.glow}
             weapon={boss.weapon}
             spikeLeftBroken={fight.spikeLeftHp <= 0}
@@ -621,7 +649,7 @@ const FightScreen = ({
               }`}
             >
               <div className="h-16 w-14">
-                <PlayerSvg
+                <PlayerSprite
                   swingKey={attackAnim?.id ?? 0}
                   swinging={attackAnim !== null}
                   heavy={attackAnim?.heavy ?? false}

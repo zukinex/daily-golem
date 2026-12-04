@@ -126,3 +126,49 @@
 .golem-hit-flash {
   animation: golem-hit-flash 0.25s ease-out forwards;
 }
+
+/* Option B sprite swing (4 Dec 2026): the sword is baked into the
+ * player render, so it cannot rotate on its own pivot. The attack
+ * still reads through the lunge (wrapper) + slash trail (overlay) +
+ * this small whole-sprite chop around the feet. The sword-swing
+ * keyframes above are unchanged and still drive the SVG fallback. */
+
+@keyframes sprite-chop {
+  0% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  70% {
+    transform: rotate(5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sprite-chop-heavy {
+  0% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-12deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.sprite-chop {
+  animation: sprite-chop 0.35s ease-out;
+  transform-origin: 50% 100%;
+}
+
+.sprite-chop-heavy {
+  animation: sprite-chop-heavy 0.5s ease-out;
+  transform-origin: 50% 100%;
+}
