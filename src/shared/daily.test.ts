@@ -118,7 +118,7 @@ describe('daily boss generator', () => {
     assert.equal(a.length, 14);
     for (const p of a) {
       assert.ok(p.x >= 14 && p.x <= 86, `x ${p.x} out of bounds`);
-      assert.ok(p.y >= 30 && p.y <= 62, `y ${p.y} out of bounds`);
+      assert.ok(p.y >= 33 && p.y <= 62, `y ${p.y} out of bounds`);
     }
     const other = getWaypoints('2026-12-06');
     assert.notDeepEqual(a, other);

@@ -427,7 +427,7 @@ const FightScreen = ({
   );
 
   return (
-    <div className="flex flex-col items-center gap-3 p-3">
+    <div className="flex flex-col items-center gap-2 p-2">
       {/* Boss + player bars */}
       <div className="w-full max-w-md space-y-1">
         <div className="flex justify-between text-sm font-bold text-white">
@@ -436,7 +436,7 @@ const FightScreen = ({
           </span>
           <span>{formatTime(timeLeftMs)}</span>
         </div>
-        <div className="h-4 w-full overflow-hidden rounded bg-stone-700">
+        <div className="h-3 w-full overflow-hidden rounded bg-stone-700">
           <div
             className="h-full bg-red-500 transition-all duration-200"
             style={{ width: `${(fight.bossHp / boss.maxHp) * 100}%` }}
@@ -504,7 +504,7 @@ const FightScreen = ({
         2026 playtest: inside the arena it covered the golem's spikes
         whenever the golem stood high up). The slot keeps its height
         when no telegraph is active, so the arena never shifts. */}
-      <div className="mt-2 flex h-10 items-center justify-center">
+      <div className="flex h-8 items-center justify-center">
         {fight.telegraph && (
           <div className="w-full animate-pulse rounded bg-red-600 px-3 py-2 text-center font-bold text-white">
             {telegraphText(fight.telegraph.kind)}
@@ -512,12 +512,15 @@ const FightScreen = ({
         )}
       </div>
 
-      {/* Arena */}
+      {/* Arena — 3/2 so the whole fight (bars + arena + buttons) fits
+        a phone screen without scrolling (5 Dec 2026 phone playtest:
+        4/3 pushed the Dodge button below the fold). Waypoints are
+        clamped to y 33..62 for this ratio so the golem never clips. */}
       <div
         ref={arenaRef}
         className="relative w-full max-w-md overflow-hidden rounded-2xl border border-stone-700"
         style={{
-          aspectRatio: '4 / 3',
+          aspectRatio: '3 / 2',
           background: `radial-gradient(ellipse at 50% 80%, ${colors.main}22, #1c1917 70%)`,
         }}
       >

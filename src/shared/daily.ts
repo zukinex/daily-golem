@@ -205,10 +205,13 @@ export const getWaypoints = (dateKey: string, count = 14): Waypoint[] => {
   // edge and puts the head behind the telegraph banner; the dark body
   // then blends into the dark arena and the golem reads as "gone".
   // Keep the whole golem inside the arena with margin.
+  // 5 Dec 2026: arena is 3/2 (was 4/3) so the fight fits a phone
+  // screen — the golem is taller relative to the shorter arena, so
+  // the floor rises to y 33%.
   for (let i = 0; i < count; i++) {
     points.push({
       x: 14 + Math.floor(rng() * 73),
-      y: 30 + Math.floor(rng() * 33),
+      y: 33 + Math.floor(rng() * 30),
     });
   }
   return points;
