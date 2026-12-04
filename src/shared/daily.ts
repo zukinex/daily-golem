@@ -199,10 +199,16 @@ export type Waypoint = {
 export const getWaypoints = (dateKey: string, count = 14): Waypoint[] => {
   const rng = mulberry32(hashString(`move:${dateKey}`));
   const points: Waypoint[] = [];
+  // Playtest 4 Dec 2026: waypoints near the top of the arena hide the
+  // golem — the sprite is 24% wide x 51.5% tall (arena %), centred on
+  // the waypoint, so y < 30% clips the purple spikes above the arena
+  // edge and puts the head behind the telegraph banner; the dark body
+  // then blends into the dark arena and the golem reads as "gone".
+  // Keep the whole golem inside the arena with margin.
   for (let i = 0; i < count; i++) {
     points.push({
-      x: 12 + Math.floor(rng() * 77),
-      y: 8 + Math.floor(rng() * 55),
+      x: 14 + Math.floor(rng() * 73),
+      y: 30 + Math.floor(rng() * 33),
     });
   }
   return points;

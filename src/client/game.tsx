@@ -498,6 +498,18 @@ const FightScreen = ({
         )}
       </div>
 
+      {/* telegraph banner — fixed-height slot above the arena (4 Dec
+        2026 playtest: inside the arena it covered the golem's spikes
+        whenever the golem stood high up). The slot keeps its height
+        when no telegraph is active, so the arena never shifts. */}
+      <div className="mt-2 flex h-10 items-center justify-center">
+        {fight.telegraph && (
+          <div className="w-full animate-pulse rounded bg-red-600 px-3 py-2 text-center font-bold text-white">
+            {telegraphText(fight.telegraph.kind)}
+          </div>
+        )}
+      </div>
+
       {/* Arena */}
       <div
         ref={arenaRef}
@@ -530,12 +542,6 @@ const FightScreen = ({
             borderColor: colors.main,
           }}
         />
-        {/* telegraph banner */}
-        {fight.telegraph && (
-          <div className="absolute top-2 right-2 left-2 z-20 animate-pulse rounded bg-red-600 px-3 py-2 text-center font-bold text-white">
-            {telegraphText(fight.telegraph.kind)}
-          </div>
-        )}
         {/* golem */}
         <div
           className="absolute z-10 cursor-pointer"
