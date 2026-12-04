@@ -744,11 +744,11 @@ const ResultScreen = ({
       `Streak ${player.streak} days, Level ${player.level}. ` +
       `Try beating today's golem!`;
     try {
-      await showShareSheet({ text, title: 'Daily Golem' });
+      await navigator.clipboard.writeText(text);
+      showToast('Result copied — paste it as a comment under this post!');
     } catch {
       try {
-        await navigator.clipboard.writeText(text);
-        showToast('Result copied — paste it in the comments!');
+        await showShareSheet({ text, title: 'Daily Golem' });
       } catch {
         showToast('Failed to share — try again.');
       }
@@ -802,6 +802,9 @@ const ResultScreen = ({
       >
         Share Result to Comments
       </button>
+      <p className="max-w-md text-center text-xs text-gray-400">
+        Tap to copy your result, then paste it as a comment under this post.
+      </p>
       {init.allowReplay && (
         <button
           onClick={onReplay}
