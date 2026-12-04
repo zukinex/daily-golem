@@ -800,7 +800,7 @@ const ResultScreen = ({
         onClick={() => void share()}
         className="w-full max-w-md cursor-pointer rounded-full bg-[#d93900] px-6 py-3 font-bold text-white transition-colors hover:bg-[#c23300]"
       >
-        Share Result to Comments
+        Copy Result to Comments
       </button>
       <p className="max-w-md text-center text-xs text-gray-400">
         Tap to copy your result, then paste it as a comment under this post.
