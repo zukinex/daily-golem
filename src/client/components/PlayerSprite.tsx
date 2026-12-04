@@ -45,7 +45,7 @@ export const PlayerSprite = ({ swingKey, swinging, heavy }: PlayerSvgProps) => {
       >
         <img
           src={SPRITE_URLS.playerIdle}
-          alt="Kamu"
+          alt="You"
           draggable={false}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}

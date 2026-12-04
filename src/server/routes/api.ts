@@ -216,7 +216,7 @@ api.post('/result', async (c) => {
       return c.json<SubmitResultResponse>({
         type: 'submit-result',
         accepted: false,
-        message: 'Kamu sudah melawan golem hari ini. Balik lagi besok!',
+        message: "You've already fought the golem today. Come back tomorrow!",
         xp: null,
         player,
       });
@@ -235,7 +235,7 @@ api.post('/result', async (c) => {
       return c.json<ErrorResponse>(
         {
           status: 'error',
-          message: 'Hasil tidak valid: damage kurang dari HP boss.',
+          message: 'Invalid result: damage is less than the boss HP.',
         },
         400
       );
@@ -315,7 +315,7 @@ api.post('/result', async (c) => {
   } catch (error) {
     console.error('Daily Golem submit error:', error);
     return c.json<ErrorResponse>(
-      { status: 'error', message: 'Gagal menyimpan hasil' },
+      { status: 'error', message: 'Failed to save result' },
       500
     );
   }

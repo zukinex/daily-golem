@@ -34,10 +34,10 @@ const EYE_RED = '#ef4444';
 
 /** Weapon accent colour from its name (element-flavoured). */
 const weaponColor = (weapon: string): string => {
-  if (weapon.includes('Kristal')) return CRYSTAL;
-  if (weapon.includes('Api') || weapon.includes('Lava')) return '#f97316';
-  if (weapon.includes('Es')) return '#7dd3fc';
-  if (weapon.includes('Petir')) return '#facc15';
+  if (weapon.includes('Crystal')) return CRYSTAL;
+  if (weapon.includes('Fire') || weapon.includes('Lava')) return '#f97316';
+  if (weapon.includes('Ice')) return '#7dd3fc';
+  if (weapon.includes('Lightning')) return '#facc15';
   return '#d6d3d1';
 };
 
@@ -47,7 +47,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
   const fill = weaponColor(weapon);
   const stroke = '#44403c';
   const props = { fill, stroke, strokeWidth: 2, strokeLinejoin: 'round' as const };
-  if (weapon.includes('Palu')) {
+  if (weapon.includes('Hammer')) {
     return (
       <g>
         <rect x={-4} y={-78} width={8} height={78} rx={3} {...props} />
@@ -55,7 +55,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Kembar')) {
+  if (weapon.includes('Twin')) {
     return (
       <g>
         <polygon points="0,-96 10,-58 -2,-52" {...props} />
@@ -64,7 +64,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Pedang') || weapon.includes('Gergaji')) {
+  if (weapon.includes('Sword') || weapon.includes('Saw')) {
     return (
       <g>
         <polygon points="0,-96 9,-58 -9,-58" {...props} />
@@ -73,7 +73,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Kapak')) {
+  if (weapon.includes('Axe')) {
     return (
       <g>
         <rect x={-4} y={-80} width={8} height={80} rx={3} {...props} />
@@ -81,12 +81,12 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Tombak') || weapon.includes('Trisula')) {
+  if (weapon.includes('Spear') || weapon.includes('Trident')) {
     return (
       <g>
         <rect x={-3} y={-78} width={6} height={78} rx={3} {...props} />
         <polygon points="0,-98 8,-76 -8,-76" {...props} />
-        {weapon.includes('Trisula') && (
+        {weapon.includes('Trident') && (
           <>
             <polygon points="-14,-92 -7,-72 -12,-70" {...props} />
             <polygon points="14,-92 7,-72 12,-70" {...props} />
@@ -95,7 +95,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Sabit')) {
+  if (weapon.includes('Scythe')) {
     return (
       <g>
         <rect x={-4} y={-78} width={8} height={78} rx={3} {...props} />
@@ -103,7 +103,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Rantai')) {
+  if (weapon.includes('Chain')) {
     return (
       <g>
         <circle cx={-6} cy={-70} r={6} fill="none" stroke={stroke} strokeWidth={2} />
@@ -114,7 +114,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  if (weapon.includes('Cambuk')) {
+  if (weapon.includes('Whip')) {
     return (
       <path
         d="M 0 0 Q 26 -30 12 -62 Q 30 -72 38 -92"
@@ -125,12 +125,12 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       />
     );
   }
-  if (weapon.includes('Perisai')) {
+  if (weapon.includes('Shield')) {
     return (
       <path d="M 0 -92 L 26 -80 L 22 -40 Q 12 -18 0 -12 Q -12 -18 -22 -40 L -26 -80 Z" {...props} />
     );
   }
-  if (weapon.includes('Busur')) {
+  if (weapon.includes('Bow')) {
     return (
       <g>
         <path d="M 0 -96 Q 40 -48 0 0" fill="none" stroke={fill} strokeWidth={5} strokeLinecap="round" />
@@ -138,7 +138,7 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
       </g>
     );
   }
-  // Gada / Pentung / Tongkat (club / staff) — default fallback.
+  // Mace / Club / Staff — default fallback.
   return (
     <g>
       <rect x={-7} y={-86} width={14} height={86} rx={7} {...props} />

@@ -34,7 +34,7 @@ export const PlayerSvg = ({ swingKey, swinging, heavy }: PlayerSvgProps) => {
       viewBox="0 0 80 100"
       className="h-full w-full"
       role="img"
-      aria-label="Kamu"
+      aria-label="You"
     >
       <g className="player-idle">
         {/* robe */}

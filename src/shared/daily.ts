@@ -51,22 +51,22 @@ export type WeaponSet = {
 };
 
 /**
- * 10 weapon sets (Indonesian names, shown in-game).
+ * 10 weapon sets (English names, shown in-game).
  * Rotation 1 (days 1-15) was set by the user; rotation 2 (days 16-30)
  * was invented by Muse at the user's request (2 Dec 2026) so players
  * don't get bored. Easy tier always fights bare-fisted (no weapon).
  */
 export const WEAPON_SETS: WeaponSet[] = [
-  { medium: 'Gada Batu', hard: 'Palu Kristal' },
-  { medium: 'Kapak Batu', hard: 'Pedang Kristal' },
-  { medium: 'Pentung Lava', hard: 'Tombak Kristal' },
-  { medium: 'Tongkat Batu', hard: 'Trisula Kristal' },
-  { medium: 'Rantai Berduri', hard: 'Sabit Kristal' },
-  { medium: 'Cambuk Duri', hard: 'Palu Es' },
-  { medium: 'Perisai Berduri', hard: 'Pedang Api' },
-  { medium: 'Busur Kristal', hard: 'Kapak Lava' },
-  { medium: 'Gada Rantai', hard: 'Tombak Petir' },
-  { medium: 'Pedang Gergaji', hard: 'Pedang Kembar Kristal' },
+  { medium: 'Stone Mace', hard: 'Crystal Hammer' },
+  { medium: 'Stone Axe', hard: 'Crystal Sword' },
+  { medium: 'Lava Club', hard: 'Crystal Spear' },
+  { medium: 'Stone Staff', hard: 'Crystal Trident' },
+  { medium: 'Spiked Chain', hard: 'Crystal Scythe' },
+  { medium: 'Thorn Whip', hard: 'Ice Hammer' },
+  { medium: 'Spiked Shield', hard: 'Fire Sword' },
+  { medium: 'Crystal Bow', hard: 'Lava Axe' },
+  { medium: 'Chain Mace', hard: 'Lightning Spear' },
+  { medium: 'Saw Sword', hard: 'Twin Crystal Swords' },
 ];
 
 /** Weapon the golem carries for a tier/set, or null on easy (bare fists). */
@@ -75,24 +75,24 @@ export const weaponFor = (tier: Tier, setIndex: number): string | null => {
   const safeIndex =
     ((setIndex % WEAPON_SETS.length) + WEAPON_SETS.length) % WEAPON_SETS.length;
   const set = WEAPON_SETS[safeIndex] ?? {
-    medium: 'Gada Batu',
-    hard: 'Palu Kristal',
+    medium: 'Stone Mace',
+    hard: 'Crystal Hammer',
   };
   return tier === 'medium' ? set.medium : set.hard;
 };
 
 export const TIER_NAMES: Record<Tier, string> = {
-  easy: 'Mudah',
-  medium: 'Sedang',
-  hard: 'Sulit',
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
 };
 
 export const ELEMENT_NAMES: Record<Element, string> = {
-  fire: 'Api',
-  ice: 'Es',
-  lightning: 'Petir',
-  earth: 'Bumi',
-  crystal: 'Kristal',
+  fire: 'Fire',
+  ice: 'Ice',
+  lightning: 'Lightning',
+  earth: 'Earth',
+  crystal: 'Crystal',
 };
 
 /** Element accent colours used by the SVG golem + arena (hex). */
@@ -289,45 +289,45 @@ export type Cosmetic = {
 
 /** Cosmetic unlocks. Levels gate swords/arenas/titles; streaks gate badges. */
 export const COSMETICS: Cosmetic[] = [
-  { id: 'sword-gold', kind: 'sword', name: 'Pedang Emas', levelRequired: 2 },
+  { id: 'sword-gold', kind: 'sword', name: 'Golden Sword', levelRequired: 2 },
   {
     id: 'title-spike-breaker',
     kind: 'title',
     name: 'Spike Breaker',
     levelRequired: 3,
   },
-  { id: 'arena-night', kind: 'arena', name: 'Arena Malam', levelRequired: 4 },
-  { id: 'sword-fire', kind: 'sword', name: 'Pedang Api', levelRequired: 5 },
-  { id: 'arena-lava', kind: 'arena', name: 'Arena Lava', levelRequired: 6 },
+  { id: 'arena-night', kind: 'arena', name: 'Night Arena', levelRequired: 4 },
+  { id: 'sword-fire', kind: 'sword', name: 'Fire Sword', levelRequired: 5 },
+  { id: 'arena-lava', kind: 'arena', name: 'Lava Arena', levelRequired: 6 },
   {
     id: 'title-golem-slayer',
     kind: 'title',
     name: 'Golem Slayer',
     levelRequired: 7,
   },
-  { id: 'sword-ice', kind: 'sword', name: 'Pedang Es', levelRequired: 8 },
+  { id: 'sword-ice', kind: 'sword', name: 'Ice Sword', levelRequired: 8 },
   {
     id: 'arena-crystal-cave',
     kind: 'arena',
-    name: 'Gua Kristal',
+    name: 'Crystal Cave',
     levelRequired: 9,
   },
   {
     id: 'badge-streak-3',
     kind: 'badge',
-    name: 'Lencana Streak 3 Hari',
+    name: '3-Day Streak Badge',
     streakRequired: 3,
   },
   {
     id: 'badge-streak-7',
     kind: 'badge',
-    name: 'Lencana Streak 7 Hari',
+    name: '7-Day Streak Badge',
     streakRequired: 7,
   },
   {
     id: 'badge-streak-30',
     kind: 'badge',
-    name: 'Lencana Streak 30 Hari',
+    name: '30-Day Streak Badge',
     streakRequired: 30,
   },
 ];

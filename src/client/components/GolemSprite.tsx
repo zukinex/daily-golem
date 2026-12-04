@@ -9,7 +9,7 @@
 // deliberately not sprited (20 named weapons, 11 shapes), and the
 // overlay sits at the same fist anchor as the SVG (x 76%, y 70%).
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GolemSvg, WeaponShape } from './GolemSvg';
 import type { GolemSvgProps, GolemVisualState } from './GolemSvg';
 import { SPRITE_URLS } from './spriteAssets';
@@ -57,12 +57,34 @@ const stateClass = (visualState: GolemVisualState): string => {
 
 export const GolemSprite = (props: GolemSvgProps) => {
   const src = spriteForState(props);
-  // Per-src load state: a src swap must not inherit the previous src's
-  // status (a cached image still fires onLoad after mount, so the SVG
-  // underneath covers at most one frame).
   const [loadedSrcs, setLoadedSrcs] = useState<ReadonlySet<string>>(new Set());
   const [failedSrcs, setFailedSrcs] = useState<ReadonlySet<string>>(new Set());
-  const loaded = loadedSrcs.has(src);
+  // Src actually on screen. A state change (spike break / core expose)
+  // keeps the PREVIOUS sprite visible until the new one has loaded, so
+  // the SVG fallback (the old character) never flashes mid-fight. The
+  // SVG only ever shows before the first sprite has loaded, or when a
+  // sprite has failed for good.
+  const [shownSrc, setShownSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (failedSrcs.has(src) || loadedSrcs.has(src)) return;
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      setLoadedSrcs((prev) => new Set(prev).add(src));
+      setShownSrc(src);
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      setFailedSrcs((prev) => new Set(prev).add(src));
+    };
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src, loadedSrcs, failedSrcs]);
+
   const failed = failedSrcs.has(src);
 
   // Image failed for good: stay on the SVG for this state. Other states
@@ -71,39 +93,43 @@ export const GolemSprite = (props: GolemSvgProps) => {
     return <GolemSvg {...props} />;
   }
 
+  // The src on screen: the new sprite once it is loaded, else the
+  // previous sprite (never the SVG mid-fight, never blank after the
+  // first paint). Derived during render so no effect sets state
+  // synchronously.
+  const displaySrc = loadedSrcs.has(src) ? src : shownSrc;
+
   return (
     <div className="relative h-full w-full">
-      {/* SVG underneath until the sprite loads — never a blank arena. */}
-      {!loaded && (
+      {/* SVG underneath only before ANY sprite has loaded (first paint). */}
+      {displaySrc === null && (
         <div className="absolute inset-0">
           <GolemSvg {...props} />
         </div>
       )}
-      <img
-        key={src}
-        src={src}
-        alt="Golem"
-        draggable={false}
-        onLoad={() =>
-          setLoadedSrcs((prev) => new Set(prev).add(src))
-        }
-        onError={() =>
-          setFailedSrcs((prev) => new Set(prev).add(src))
-        }
-        style={{
-          transform: GOLEM_SPRITE_TRANSFORM,
-          transformOrigin: GOLEM_SPRITE_TRANSFORM_ORIGIN,
-        }}
-        className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${stateClass(props.visualState)} ${
-          loaded ? '' : 'invisible'
-        }`}
-      />
+      {displaySrc !== null && (
+        <img
+          src={displaySrc}
+          alt="Golem"
+          draggable={false}
+          style={{
+            transform: GOLEM_SPRITE_TRANSFORM,
+            transformOrigin: GOLEM_SPRITE_TRANSFORM_ORIGIN,
+          }}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${stateClass(props.visualState)} ${
+            // Core exposed: the dark rock body loses its bright purple
+            // spikes, so it reads as a shadow against the dark arena.
+            // A small brightness lift keeps it readable in that state.
+            props.coreExposed ? 'brightness-125' : ''
+          }`}
+        />
+      )}
       {/* Weapon overlay at the right fist — same anchor as the SVG
        * (x 76%, y 70% of the container). Hidden while the SVG fallback
        * shows, because the fallback draws its own weapon. The wrapper
        * carries the same sprite transform so the weapon stays gripped
        * on the fist after the scale-up (the fist moves with the img). */}
-      {props.weapon && loaded && (
+      {props.weapon && displaySrc !== null && (
         <div
           className="pointer-events-none absolute inset-0"
           style={{

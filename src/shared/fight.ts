@@ -292,7 +292,7 @@ export const initialFight = (
     startedAt: now,
     now,
     floats: [],
-    notice: 'Klik golem untuk menyerang!',
+    notice: 'Click the golem to attack!',
     endReason: '',
     goneUntil: 0,
     nextFloatId: 1,
@@ -347,7 +347,7 @@ export const stepFight = (
     return {
       ...s,
       status: 'lost',
-      endReason: 'Waktu habis! Golem masih berdiri.',
+      endReason: "Time's up! The golem still stands.",
     };
   }
 
@@ -377,28 +377,28 @@ export const stepFight = (
           waveActive: true,
           waveRemaining: count,
           waveDefeated: false,
-          notice: `Golem memanggil ${count} minion! Hancurkan mereka!`,
+          notice: `The golem summons ${count} minions! Smash them!`,
         };
       } else if (trigger.kind === 'lightning') {
         s = {
           ...s,
           firedLightning30: true,
           telegraph: { kind: 'lightning', resolveAt: now + TELEGRAPH_MS },
-          notice: 'PETIR! Golem memukul tanah — DODGE!',
+          notice: 'LIGHTNING! The golem slams the ground — DODGE!',
         };
       } else if (trigger.kind === 'fire') {
         s = {
           ...s,
           firedFire20: true,
           telegraph: { kind: 'fire', resolveAt: now + TELEGRAPH_MS },
-          notice: 'JURUS API! DODGE!',
+          notice: 'FIRE TECHNIQUE! DODGE!',
         };
       } else if (trigger.kind === 'shadow-weapons') {
         s = {
           ...s,
           firedShadow: true,
           telegraph: { kind: 'shadow', resolveAt: now + TELEGRAPH_MS },
-          notice: 'Senjata bayangan melayang! DODGE!',
+          notice: 'Shadow weapons fly! DODGE!',
         };
       }
     }
@@ -416,19 +416,19 @@ export const stepFight = (
     else if (kind === 'shadow')
       damage = surpriseDamage('shadow-weapons', boss.bossDamage);
     if (dodged) {
-      s = { ...s, telegraph: null, notice: 'Dodge! Serangan dihindari.' };
+      s = { ...s, telegraph: null, notice: 'Dodged! Attack avoided.' };
     } else {
       s = {
         ...s,
         telegraph: null,
         playerHp: Math.max(0, s.playerHp - damage),
         hits: 0,
-        notice: `Kena ${damage} damage! Combo reset.`,
+        notice: `Took ${damage} damage! Combo reset.`,
       };
     }
     s = { ...s, nextAttackAt: now + (BOSS_ATTACK_MS[phase] ?? 3_000) };
     if (s.playerHp <= 0) {
-      return { ...s, status: 'lost', endReason: 'HP kamu habis!' };
+      return { ...s, status: 'lost', endReason: 'Your HP is gone!' };
     }
   }
 
@@ -440,7 +440,7 @@ export const stepFight = (
         telegraph: { kind: 'dash', resolveAt: now + TELEGRAPH_MS },
         golemX: 50,
         golemY: 72,
-        notice: 'Golem menerjang ke arahmu! DODGE!',
+        notice: 'The golem charges at you! DODGE!',
       };
     } else {
       s = {
@@ -448,8 +448,8 @@ export const stepFight = (
         telegraph: { kind: 'slam', resolveAt: now + TELEGRAPH_MS },
         notice:
           phase === 3
-            ? 'Golem melompat! Akan menghantam tanah — DODGE!'
-            : 'Golem akan menyerang! DODGE!',
+            ? 'Golem leaps! It will slam the ground — DODGE!'
+            : 'The golem is about to attack! DODGE!',
       };
     }
   }
@@ -521,13 +521,13 @@ export const stepFight = (
       waveActive,
       waveDefeated,
       notice: waveJustEnded
-        ? 'Gelombang minion selesai!'
+        ? 'Minion wave cleared!'
         : dodged
-          ? 'Dodge! Shardling tidak kena.'
-          : `Shardling menyerang! -${damage} HP.`,
+          ? 'Dodged! Shardling missed.'
+          : `Shardling attacks! -${damage} HP.`,
     };
     if (s.playerHp <= 0) {
-      return { ...s, status: 'lost', endReason: 'HP kamu habis!' };
+      return { ...s, status: 'lost', endReason: 'Your HP is gone!' };
     }
   }
 
@@ -563,13 +563,13 @@ export const applyAttack = (
           id: prev.nextFloatId,
           x: input.x,
           y: input.y,
-          text: 'STAMINA HABIS',
+          text: 'OUT OF STAMINA',
           tone: 'info' as const,
           bornAt: input.now,
         },
       ],
       nextFloatId: prev.nextFloatId + 1,
-      notice: 'KEHABISAN STAMINA! Tunggu stamina pulih...',
+      notice: 'OUT OF STAMINA! Wait for stamina to recover...',
     };
   }
   const multiplier = comboMultiplierForHits(prev.hits);
@@ -624,13 +624,13 @@ export const applyAttack = (
         golemY: point.y,
         nextMoveAt: input.now + 2_500,
         notice: bothBroken
-          ? 'Spike pecah! Core emas terbuka — damage badan 2x!'
-          : 'Spike pecah! Golem mundur.',
+          ? 'Spike broken! Golden core exposed — body damage 2x!'
+          : 'Spike broken! The golem retreats.',
       };
     }
   }
   if (s.bossHp <= 0) {
-    return { ...s, status: 'won', endReason: 'Golem kalah!' };
+    return { ...s, status: 'won', endReason: 'Golem defeated!' };
   }
   return s;
 };
@@ -679,7 +679,7 @@ export const applySmash = (
         ...s,
         waveActive: false,
         waveDefeated: true,
-        notice: 'Semua minion kalah!',
+        notice: 'All minions defeated!',
       };
     }
   }

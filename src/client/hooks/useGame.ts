@@ -36,7 +36,7 @@ export const useGame = () => {
           console.error('Failed to init Daily Golem', err);
           setInit({
             status: 'error',
-            message: 'Gagal memuat Daily Golem. Coba lagi.',
+            message: 'Failed to load Daily Golem. Try again.',
           });
         }
       });
@@ -54,7 +54,7 @@ export const useGame = () => {
         console.error('Failed to init Daily Golem', err);
         setInit({
           status: 'error',
-          message: 'Gagal memuat Daily Golem. Coba lagi.',
+          message: 'Failed to load Daily Golem. Try again.',
         });
       });
   }, [fetchInit]);

@@ -10,12 +10,12 @@ export const Splash = () => {
       <div className="flex flex-col items-center gap-2 px-4">
         <h1 className="text-3xl font-bold text-center text-white">Daily Golem</h1>
         <p className="text-base text-center text-gray-300">
-          Satu boss baru tiap hari, sama untuk semua pemain.
+          A new boss every day, the same for all players.
           <br />
-          Kalahkan dia sebelum 5 menit habis, {context.username ?? 'pemain'}!
+          Beat it before the 5 minutes run out, {context.username ?? 'player'}!
         </p>
         <p className="text-sm text-center text-amber-300">
-          Klik golem untuk menyerang · pecahkan 2 spike · buka core emas
+          Click the golem to attack · break 2 spikes · open the golden core
         </p>
       </div>
       <div className="flex items-center justify-center mt-5">
@@ -27,7 +27,7 @@ export const Splash = () => {
         </button>
       </div>
       <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 text-[0.8em] text-gray-500 text-center px-4">
-        Port 2D dari Crystal Golem · 1 fight per hari · streak &amp; leaderboard harian
+        2D port of Crystal Golem · 1 fight per day · daily streak &amp; leaderboard
       </footer>
     </div>
   );

@@ -70,10 +70,10 @@ describe('tier / set rotation', () => {
 
   it('easy tier is always bare-fisted, medium/hard carry the set weapon', () => {
     assert.equal(weaponFor('easy', 0), null);
-    assert.equal(weaponFor('medium', 0), 'Gada Batu');
-    assert.equal(weaponFor('hard', 0), 'Palu Kristal');
-    assert.equal(weaponFor('medium', 9), 'Pedang Gergaji');
-    assert.equal(weaponFor('hard', 9), 'Pedang Kembar Kristal');
+    assert.equal(weaponFor('medium', 0), 'Stone Mace');
+    assert.equal(weaponFor('hard', 0), 'Crystal Hammer');
+    assert.equal(weaponFor('medium', 9), 'Saw Sword');
+    assert.equal(weaponFor('hard', 9), 'Twin Crystal Swords');
   });
 });
 
@@ -286,7 +286,7 @@ describe('fight history', () => {
     });
     assert.deepEqual(entry, {
       dateKey: '2026-12-03',
-      tierName: 'Sulit',
+      tierName: 'Hard',
       elementName: boss.elementName,
       won: true,
       score: 3205,
@@ -299,8 +299,8 @@ describe('fight history', () => {
   it('parseHistoryEntries keeps valid entries, skips corrupt or incomplete ones', () => {
     const good = JSON.stringify({
       dateKey: '2026-12-03',
-      tierName: 'Sulit',
-      elementName: 'Petir',
+      tierName: 'Hard',
+      elementName: 'Lightning',
       won: true,
       score: 3205,
       timeMs: 21_000,

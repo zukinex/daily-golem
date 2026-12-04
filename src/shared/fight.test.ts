@@ -254,8 +254,11 @@ describe('stamina (3 Dec: spam-clicking must not win)', () => {
     assert.equal(after.damageDealt, 0);
     assert.equal(after.hits, 0);
     assert.equal(after.stamina, 5);
-    assert.equal(after.floats[0]?.text, 'STAMINA HABIS');
-    assert.equal(after.notice, 'KEHABISAN STAMINA! Tunggu stamina pulih...');
+    assert.equal(after.floats[0]?.text, 'OUT OF STAMINA');
+    assert.equal(
+      after.notice,
+      'OUT OF STAMINA! Wait for stamina to recover...'
+    );
   });
 
   it('stamina regenerates in stepFight (5/s, capped at max)', () => {

@@ -69,43 +69,43 @@ const formatTime = (ms: number): string => {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 };
 
-const MONTHS_ID = [
+const MONTHS_EN = [
   'Jan',
   'Feb',
   'Mar',
   'Apr',
-  'Mei',
+  'May',
   'Jun',
   'Jul',
-  'Agu',
+  'Aug',
   'Sep',
-  'Okt',
+  'Oct',
   'Nov',
-  'Des',
+  'Dec',
 ];
 
-/** "2026-12-03" -> "3 Des 2026" (falls back to the raw key if unparsable). */
+/** "2026-12-03" -> "3 Dec 2026" (falls back to the raw key if unparsable). */
 const formatDateKey = (dateKey: string): string => {
   const parts = dateKey.split('-');
   const y = Number(parts[0]);
   const m = Number(parts[1]);
   const d = Number(parts[2]);
   if (!y || !m || !d) return dateKey;
-  return `${d} ${MONTHS_ID[(m - 1) % 12] ?? ''} ${y}`;
+  return `${d} ${MONTHS_EN[(m - 1) % 12] ?? ''} ${y}`;
 };
 
 const telegraphText = (kind: TelegraphKind): string => {
   switch (kind) {
     case 'dash':
-      return 'Golem menerjang! DODGE!';
+      return 'Golem charges! DODGE!';
     case 'lightning':
-      return 'PETIR! DODGE!';
+      return 'LIGHTNING! DODGE!';
     case 'fire':
-      return 'JURUS API! DODGE!';
+      return 'FIRE TECHNIQUE! DODGE!';
     case 'shadow':
-      return 'Senjata bayangan! DODGE!';
+      return 'Shadow weapons! DODGE!';
     case 'slam':
-      return 'Golem menyerang! DODGE!';
+      return 'Golem attacks! DODGE!';
   }
 };
 
@@ -113,7 +113,7 @@ const HistoryList = ({ entries }: { entries: FightHistoryEntry[] }) => {
   if (entries.length === 0) {
     return (
       <p className="text-sm text-gray-400">
-        Belum ada riwayat — fight pertamamu akan muncul di sini.
+        No history yet — your first fight will show up here.
       </p>
     );
   }
@@ -125,8 +125,8 @@ const HistoryList = ({ entries }: { entries: FightHistoryEntry[] }) => {
           className="flex justify-between gap-2 rounded bg-white/5 px-2 py-1 text-sm text-gray-200"
         >
           <span>
-            {formatDateKey(e.dateKey)} · Golem {e.elementName} ({e.tierName}){' '}
-            {e.won ? '· MENANG' : '· kalah'}
+            {formatDateKey(e.dateKey)} · {e.elementName} Golem ({e.tierName}){' '}
+            {e.won ? '· Won' : '· Lost'}
           </span>
           <span className="shrink-0">
             {e.score} pts · {formatTime(e.timeMs)}
@@ -147,7 +147,7 @@ const Leaderboard = ({
   if (entries.length === 0) {
     return (
       <p className="text-sm text-gray-400">
-        Belum ada yang melawan golem hari ini. Jadilah yang pertama!
+        Nobody has fought the golem today yet. Be the first!
       </p>
     );
   }
@@ -163,7 +163,7 @@ const Leaderboard = ({
           }`}
         >
           <span>
-            {i + 1}. u/{e.username} {e.won ? '' : '(kalah)'}
+            {i + 1}. u/{e.username} {e.won ? '' : '(lost)'}
           </span>
           <span>
             {e.score} pts · {formatTime(e.timeMs)}
@@ -191,27 +191,27 @@ const LobbyScreen = ({
     <div className="flex flex-col items-center gap-4 p-4">
       {init.allowReplay && (
         <p className="w-full max-w-md rounded-full bg-amber-500/20 px-3 py-1 text-center text-xs font-bold text-amber-200">
-          MODE TES — bisa main berkali-kali hari ini (kunci 1 fight/hari
-          dimatikan sementara)
+          TEST MODE — you can play as many times as you like today (the 1
+          fight/day lock is temporarily off)
         </p>
       )}
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 text-center shadow-lg">
         <p className="text-xs tracking-widest text-amber-300 uppercase">
-          Boss Hari Ini
+          Today&apos;s Boss
         </p>
         <h2 className="text-2xl font-bold text-white">
-          Golem {boss.elementName} <span style={{ color: colors.main }}>●</span>
+          {boss.elementName} Golem <span style={{ color: colors.main }}>●</span>
         </h2>
         <p className="text-sm text-gray-300">
-          {boss.tierName} · HP {boss.maxHp} · Senjata:{' '}
-          {boss.weapon ?? 'Tinju Kosong'}
+          {boss.tierName} · HP {boss.maxHp} · Weapon:{' '}
+          {boss.weapon ?? 'Bare Fists'}
         </p>
         <p className="mt-1 text-xs text-gray-400">
-          Set senjata #{boss.setNumber} dari 10 · berubah tiap 3 hari
+          Weapon set #{boss.setNumber} of 10 · changes every 3 days
         </p>
         {yesterdayChampion && (
           <p className="mt-2 rounded bg-white/5 px-2 py-1 text-sm text-amber-200">
-            Juara kemarin: u/{yesterdayChampion.username} —{' '}
+            Yesterday&apos;s Champion: u/{yesterdayChampion.username} —{' '}
             {yesterdayChampion.score} pts
           </p>
         )}
@@ -222,7 +222,7 @@ const LobbyScreen = ({
           <span>
             u/{player.username} · Level {player.level}
           </span>
-          <span>Streak {player.streak} hari</span>
+          <span>Streak {player.streak} days</span>
         </div>
         <div className="mt-2 h-2 w-full overflow-hidden rounded bg-stone-700">
           <div
@@ -233,12 +233,12 @@ const LobbyScreen = ({
           />
         </div>
         <p className="mt-1 text-xs text-gray-400">
-          {player.totalXp} XP total · {player.xpIntoLevel}/
-          {player.xpForNextLevel} XP ke level {player.level + 1}
+          {player.totalXp} total XP · {player.xpIntoLevel}/
+          {player.xpForNextLevel} XP to level {player.level + 1}
         </p>
         {player.cosmetics.length > 0 && (
           <p className="mt-2 text-xs text-gray-300">
-            Kosmetik terbuka: {player.cosmetics.join(', ')}
+            Unlocked cosmetics: {player.cosmetics.join(', ')}
           </p>
         )}
       </div>
@@ -247,21 +247,21 @@ const LobbyScreen = ({
         onClick={onFight}
         className="w-full max-w-md cursor-pointer rounded-full bg-[#d93900] px-6 py-3 text-lg font-bold text-white transition-colors hover:bg-[#c23300]"
       >
-        Lawan Golem Hari Ini
+        Fight Today&apos;s Golem
       </button>
       <p className="max-w-md text-center text-xs text-gray-400">
-        1 fight per hari · klik golem untuk menyerang (pakai stamina) ·
-        pecahkan 2 spike untuk membuka core emas · 5 menit · dodge untuk
-        menghindar
+        1 fight per day · click the golem to attack (uses stamina) ·
+        break 2 spikes to open the golden core · 5 minutes · dodge to
+        evade
       </p>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
-        <h3 className="mb-2 font-bold text-white">Leaderboard Hari Ini</h3>
+        <h3 className="mb-2 font-bold text-white">Today&apos;s Leaderboard</h3>
         <Leaderboard entries={leaderboard} highlight={player.username} />
       </div>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
-        <h3 className="mb-2 font-bold text-white">Riwayat</h3>
+        <h3 className="mb-2 font-bold text-white">History</h3>
         <HistoryList entries={init.history} />
       </div>
     </div>
@@ -432,7 +432,7 @@ const FightScreen = ({
       <div className="w-full max-w-md space-y-1">
         <div className="flex justify-between text-sm font-bold text-white">
           <span>
-            Golem {boss.elementName} · {boss.tierName} · Fase {phase}
+            {boss.elementName} Golem · {boss.tierName} · Phase {phase}
           </span>
           <span>{formatTime(timeLeftMs)}</span>
         </div>
@@ -443,17 +443,18 @@ const FightScreen = ({
           />
         </div>
         <p className="text-xs text-gray-300">
-          Boss HP {fight.bossHp}/{boss.maxHp} · Spike kiri{' '}
-          {Math.max(0, fight.spikeLeftHp)}/30 · Spike kanan{' '}
+          Boss HP {fight.bossHp}/{boss.maxHp} · Left spike{' '}
+          {Math.max(0, fight.spikeLeftHp)}/30 · Right spike{' '}
           {Math.max(0, fight.spikeRightHp)}/30{' '}
-          {coreExposed ? '· CORE TERBUKA — damage 2x!' : ''}
+          {coreExposed ? '· CORE EXPOSED — damage 2x!' : ''}
         </p>
         <div className="flex justify-between text-sm text-white">
           <span>
-            HP kamu {fight.playerHp}/{PLAYER_MAX_HP}
+            Your HP {fight.playerHp}/{PLAYER_MAX_HP}
           </span>
           <span>
-            Combo x{comboMultiplier} ({fight.hits} hit) · Skor{' '}
+            Combo x{comboMultiplier} ({fight.hits}{' '}
+            {fight.hits === 1 ? 'hit' : 'hits'}) · Score{' '}
             {scoreFor({
               damageDealt: fight.damageDealt,
               bestComboMultiplier: fight.bestCombo,
@@ -487,13 +488,14 @@ const FightScreen = ({
             }`}
           >
             {staminaExhausted
-              ? 'HABIS!'
+              ? 'EMPTY!'
               : `${Math.floor(fight.stamina)}/${STAMINA_MAX}`}
           </span>
         </div>
         {staminaExhausted && (
           <p className="animate-pulse text-center text-xs font-bold text-red-400">
-            KEHABISAN STAMINA! Serangan tidak kena damage — tunggu bar pulih.
+            OUT OF STAMINA! Attacks deal no damage — wait for the bar to
+            recover.
           </p>
         )}
       </div>
@@ -577,14 +579,14 @@ const FightScreen = ({
           {/* clickable spike targets */}
           {fight.spikeLeftHp > 0 && (
             <button
-              aria-label="Serang spike kiri"
+              aria-label="Attack left spike"
               className="absolute top-[2%] left-[8%] h-[32%] w-[26%] cursor-pointer rounded-full"
               onClick={(e) => attackSpike(e, 'spike-left')}
             />
           )}
           {fight.spikeRightHp > 0 && (
             <button
-              aria-label="Serang spike kanan"
+              aria-label="Attack right spike"
               className="absolute top-[2%] right-[8%] h-[32%] w-[26%] cursor-pointer rounded-full"
               onClick={(e) => attackSpike(e, 'spike-right')}
             />
@@ -594,7 +596,7 @@ const FightScreen = ({
         {fight.shardlings.map((sh) => (
           <button
             key={sh.id}
-            aria-label="Hancurkan shardling"
+            aria-label="Smash shardling"
             className="absolute z-10 h-8 w-8 animate-bounce cursor-pointer"
             style={{
               left: `${sh.x}%`,
@@ -662,7 +664,7 @@ const FightScreen = ({
                 />
               </div>
               <span className="text-[10px] font-bold text-white">
-                KAMU{dodging ? ' · DODGE!' : ''}
+                YOU{dodging ? ' · DODGE!' : ''}
               </span>
             </div>
           </div>
@@ -683,8 +685,8 @@ const FightScreen = ({
           }
           className="flex-1 cursor-pointer rounded-full bg-amber-600 px-4 py-3 font-bold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Serangan Berat (25)
-          {heavyCooldownSec > 0 ? ` · ${heavyCooldownSec}d` : ''}
+          Heavy Attack (25)
+          {heavyCooldownSec > 0 ? ` · ${heavyCooldownSec}s` : ''}
         </button>
         <button
           onClick={() => setFight((prev) => applyDodge(prev, Date.now()))}
@@ -695,17 +697,18 @@ const FightScreen = ({
         >
           Dodge
           {dodging
-            ? ' · AKTIF!'
+            ? ' · ACTIVE!'
             : dodgeCooldownSec > 0
-              ? ` · ${dodgeCooldownSec}d`
+              ? ` · ${dodgeCooldownSec}s`
               : ''}
         </button>
       </div>
       <p className="max-w-md text-center text-xs text-gray-400">
-        Klik golem = serang (10 dmg, pakai 10 stamina) · klik spike kristal di
-        bahu untuk memecahkannya · klik shardling kecil untuk menghancurkannya
-        (+5 HP) · core emas terbuka = damage badan {CORE_MULTIPLIER}x! ·
-        stamina habis = serangan tidak kena damage, tunggu bar pulih.
+        Click the golem = attack (10 dmg, uses 10 stamina) · click the
+        crystal spike on its shoulder to break it · click small shardlings
+        to smash them (+5 HP) · golden core exposed = body damage{' '}
+        {CORE_MULTIPLIER}x! · out of stamina = attacks deal no damage, wait
+        for the bar to recover.
       </p>
     </div>
   );
@@ -736,18 +739,18 @@ const ResultScreen = ({
   });
   const share = async () => {
     const text =
-      `Daily Golem ${boss.elementName} (${boss.tierName}): ${result.won ? 'MENANG' : 'KALAH'} — ` +
-      `skor ${result.score} dalam ${formatTime(result.timeMs)}. ` +
-      `Streak ${player.streak} hari, Level ${player.level}. ` +
-      `Coba kalahin golem hari ini!`;
+      `Daily Golem — ${boss.elementName} Golem (${boss.tierName}): ${result.won ? 'WON' : 'LOST'} — ` +
+      `score ${result.score} in ${formatTime(result.timeMs)}. ` +
+      `Streak ${player.streak} days, Level ${player.level}. ` +
+      `Try beating today's golem!`;
     try {
       await showShareSheet({ text, title: 'Daily Golem' });
     } catch {
       try {
         await navigator.clipboard.writeText(text);
-        showToast('Hasil disalin — tempel di komentar!');
+        showToast('Result copied — paste it in the comments!');
       } catch {
-        showToast('Gagal membagikan — coba lagi.');
+        showToast('Failed to share — try again.');
       }
     }
   };
@@ -756,13 +759,13 @@ const ResultScreen = ({
     <div className="flex flex-col items-center gap-4 p-4">
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 text-center shadow-lg">
         <h2 className="text-2xl font-bold text-white">
-          {result.won ? 'Golem Kalah!' : 'Golem Menang Hari Ini'}
+          {result.won ? 'Golem defeated!' : 'Golem Wins Today'}
         </h2>
         <p className="text-4xl font-bold text-amber-300">{result.score} pts</p>
         <p className="text-sm text-gray-300">
-          Waktu {formatTime(result.timeMs)} · Damage {result.damageDealt} ·
-          Spike pecah {result.spikesBroken}/2 · Combo terbaik x
-          {result.bestComboMultiplier} · Shardling dihancurkan{' '}
+          Time {formatTime(result.timeMs)} · Damage {result.damageDealt} ·
+          Spikes broken {result.spikesBroken}/2 · Best combo x
+          {result.bestComboMultiplier} · Shardlings smashed{' '}
           {result.shardlingsSmashed}
         </p>
       </div>
@@ -771,12 +774,12 @@ const ResultScreen = ({
         <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
           <h3 className="mb-1 font-bold text-white">XP +{xp.total}</h3>
           <ul className="text-sm text-gray-300">
-            <li>Main hari ini: +{xp.played}</li>
-            {xp.win > 0 && <li>Menang: +{xp.win}</li>}
-            {xp.spikes > 0 && <li>Spike pecah: +{xp.spikes}</li>}
+            <li>Played today: +{xp.played}</li>
+            {xp.win > 0 && <li>Won: +{xp.win}</li>}
+            {xp.spikes > 0 && <li>Spikes broken: +{xp.spikes}</li>}
             {xp.combo > 0 && <li>Combo x4: +{xp.combo}</li>}
-            {xp.shardlings > 0 && <li>Shardling: +{xp.shardlings}</li>}
-            {xp.streak > 0 && <li>Bonus streak: +{xp.streak}</li>}
+            {xp.shardlings > 0 && <li>Shardlings: +{xp.shardlings}</li>}
+            {xp.streak > 0 && <li>Streak bonus: +{xp.streak}</li>}
           </ul>
           <div className="mt-2 h-2 w-full overflow-hidden rounded bg-stone-700">
             <div
@@ -788,7 +791,7 @@ const ResultScreen = ({
           </div>
           <p className="mt-1 text-xs text-gray-400">
             Level {player.level} · {player.xpIntoLevel}/{player.xpForNextLevel}{' '}
-            XP · Streak {player.streak} hari
+            XP · Streak {player.streak} days
           </p>
         </div>
       )}
@@ -797,40 +800,40 @@ const ResultScreen = ({
         onClick={() => void share()}
         className="w-full max-w-md cursor-pointer rounded-full bg-[#d93900] px-6 py-3 font-bold text-white transition-colors hover:bg-[#c23300]"
       >
-        Bagikan Hasil ke Komentar
+        Share Result to Comments
       </button>
       {init.allowReplay && (
         <button
           onClick={onReplay}
           className="w-full max-w-md cursor-pointer rounded-full bg-amber-600 px-6 py-3 font-bold text-white transition-colors hover:bg-amber-700"
         >
-          Main Lagi (Mode Tes)
+          Play Again (Test Mode)
         </button>
       )}
       <p className="max-w-md text-center text-xs text-gray-400">
         {init.allowReplay
-          ? 'MODE TES — kunci 1 fight/hari dimatikan sementara, jadi bisa main lagi.'
-          : '1 fight per hari — hasilmu sudah terkunci. Balik besok untuk boss baru!'}
+          ? 'TEST MODE — the 1 fight/day lock is temporarily off, so you can play again.'
+          : '1 fight per day — your result is locked in. Come back tomorrow for a new boss!'}
       </p>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 text-center shadow-lg">
-        <p className="text-xs tracking-widest text-gray-400 uppercase">Besok</p>
+        <p className="text-xs tracking-widest text-gray-400 uppercase">Tomorrow</p>
         <p className="text-lg font-bold text-white">
-          Golem {tomorrowTeaser.elementName} ({tomorrowTeaser.tierName})
-          bangkit...
+          {tomorrowTeaser.elementName} Golem ({tomorrowTeaser.tierName})
+          rises...
         </p>
         <p className="text-xs text-gray-400">
-          Siluetnya masih misteri — cek besok pagi!
+          Its silhouette is still a mystery — check back tomorrow morning!
         </p>
       </div>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
-        <h3 className="mb-2 font-bold text-white">Leaderboard Hari Ini</h3>
+        <h3 className="mb-2 font-bold text-white">Today&apos;s Leaderboard</h3>
         <Leaderboard entries={board} highlight={player.username} />
       </div>
 
       <div className="w-full max-w-md rounded-2xl bg-stone-800 p-4 shadow-lg">
-        <h3 className="mb-2 font-bold text-white">Riwayat</h3>
+        <h3 className="mb-2 font-bold text-white">History</h3>
         <HistoryList entries={init.history} />
       </div>
     </div>
@@ -884,7 +887,7 @@ const GameShell = ({
       // still sees their score; they can retry by reopening the post.
       setScreen({ name: 'result', result, xp: null, player: init.player });
       showToast(
-        'Gagal menyimpan hasil — buka lagi post ini untuk coba simpan ulang.'
+        'Failed to save your result — reopen this post to try saving again.'
       );
     }
   };
@@ -903,11 +906,11 @@ const GameShell = ({
             onClick={() => music.toggle()}
             className="cursor-pointer rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-white/20"
           >
-            Musik: {music.muted ? 'OFF' : 'ON'}
+            Music: {music.muted ? 'OFF' : 'ON'}
           </button>
           <span className="text-xs text-gray-400">
             u/{init.player.username} · Lv {init.player.level} · Streak{' '}
-            {init.player.streak} hari
+            {init.player.streak} days
           </span>
         </div>
       </header>
@@ -927,11 +930,11 @@ const GameShell = ({
         />
       )}
       {submitting && (
-        <p className="text-center text-sm text-gray-400">Menyimpan hasil...</p>
+        <p className="text-center text-sm text-gray-400">Saving result...</p>
       )}
       <footer className="mt-6 text-center text-[11px] text-gray-500">
-        Port 2D dari Crystal Golem (IP sendiri) · Musik asli: &quot;Five
-        Armies&quot; oleh Kevin MacLeod (CC-BY 4.0)
+        2D port of Crystal Golem (own IP) · Original music: &quot;Five
+        Armies&quot; by Kevin MacLeod (CC-BY 4.0)
       </footer>
     </div>
   );
@@ -943,7 +946,7 @@ export const App = () => {
   if (init.status === 'loading') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-stone-900">
-        <p className="text-lg font-bold text-white">Memuat Daily Golem...</p>
+        <p className="text-lg font-bold text-white">Loading Daily Golem...</p>
       </div>
     );
   }
@@ -955,7 +958,7 @@ export const App = () => {
           onClick={() => void reload()}
           className="cursor-pointer rounded-full bg-[#d93900] px-6 py-2 font-bold text-white"
         >
-          Coba Lagi
+          Try Again
         </button>
       </div>
     );
