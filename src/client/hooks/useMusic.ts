@@ -5,10 +5,11 @@
 // the "Fight Today's Golem" button click. The header toggle
 // pauses/resumes. Volume lives in the shared audio manager
 // (src/client/audio.ts) so Music / SFX / Voice each have an independent
-// control; this hook applies the music volume live when it changes.
+// control; this hook applies the music volume live when it changes, and
+// ducks the music to 30% while an important announcer line plays.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getVolumes, subscribeVolumes } from '../audio';
+import { musicVolume, subscribeVolumes, subscribeDucking } from '../audio';
 
 const MUSIC_URL = 'music.mp3';
 
@@ -23,7 +24,7 @@ export const useMusic = () => {
     if (!audioRef.current) {
       const audio = new Audio(MUSIC_URL);
       audio.loop = true;
-      audio.volume = getVolumes().music;
+      audio.volume = musicVolume();
       audioRef.current = audio;
     }
     if (!mutedRef.current) {
@@ -31,15 +32,20 @@ export const useMusic = () => {
     }
   }, []);
 
-  // Apply music volume changes live (AudioControls slider).
-  useEffect(
-    () =>
-      subscribeVolumes(() => {
-        const audio = audioRef.current;
-        if (audio) audio.volume = getVolumes().music;
-      }),
-    []
-  );
+  // Apply music volume changes live (AudioControls slider) and ducking
+  // (important announcer lines lower the music while they play).
+  useEffect(() => {
+    const apply = () => {
+      const audio = audioRef.current;
+      if (audio) audio.volume = musicVolume();
+    };
+    const unsubVolumes = subscribeVolumes(apply);
+    const unsubDucking = subscribeDucking(apply);
+    return () => {
+      unsubVolumes();
+      unsubDucking();
+    };
+  }, []);
 
   const toggle = useCallback(() => {
     const next = !mutedRef.current;

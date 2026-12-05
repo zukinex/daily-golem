@@ -4,6 +4,12 @@ import {
   clampVolume,
   shouldPlayTap,
   parseStoredVolumes,
+  tapPlaybackRate,
+  shouldInterruptVoice,
+  shouldClearVoiceOnPlayError,
+  sfxPoolDecision,
+  VOICE_PRIORITIES,
+  SFX_PRIORITIES,
   DEFAULT_VOLUMES,
   TAP_MIN_INTERVAL_MS,
 } from './audio-core.ts';
@@ -35,6 +41,143 @@ describe('shouldPlayTap', () => {
 
   it('never blocks forever when the clock moves backwards', () => {
     assert.equal(shouldPlayTap(2000, 1000), true);
+  });
+});
+
+describe('tapPlaybackRate', () => {
+  it('stays within ±3% of 1.0', () => {
+    assert.equal(tapPlaybackRate(() => 0), 0.97);
+    assert.equal(tapPlaybackRate(() => 1), 1.03);
+    assert.equal(tapPlaybackRate(() => 0.5), 1.0);
+  });
+});
+
+describe('shouldInterruptVoice', () => {
+  it('plays when nothing is sounding', () => {
+    assert.equal(shouldInterruptVoice(null, false, 6), true);
+    assert.equal(shouldInterruptVoice(3, false, 6), true);
+  });
+
+  it('a lower-priority line never interrupts a more important one', () => {
+    assert.equal(shouldInterruptVoice(1, true, 6), false); // victory playing, double-hit waits
+    assert.equal(shouldInterruptVoice(3, true, 6), false); // golem-defeated playing
+    assert.equal(shouldInterruptVoice(4, true, 6), false); // core-exposed playing
+  });
+
+  it('higher (or equal) priority interrupts', () => {
+    assert.equal(shouldInterruptVoice(6, true, 1), true); // victory interrupts double-hit
+    assert.equal(shouldInterruptVoice(6, true, 6), true); // triple-hit supersedes double-hit
+    assert.equal(shouldInterruptVoice(3, true, 1), true); // victory interrupts golem-defeated
+  });
+});
+
+// Voice play-error ownership (6 Dec 2026 AbortError regression).
+// Simulates the VO11 golem-defeated -> VO10 victory interruption at
+// the decision level: VO11 starts (generation 1, priority 3, music
+// ducked), VO10 interrupts it (generation 2, priority 1), VO11's
+// play() promise rejects with AbortError. The stale promise must not
+// clear VO10's priority or ducking; only a genuine failure of the
+// current line may clean up.
+describe('shouldClearVoiceOnPlayError', () => {
+  const abortError = Object.assign(new Error('The play() request was interrupted'), {
+    name: 'AbortError',
+  });
+  const notAllowedError = Object.assign(new Error('play() failed'), {
+    name: 'NotAllowedError',
+  });
+
+  it('a stale AbortError never clears the channel', () => {
+    // VO11 (generation 1) interrupted by VO10 (generation 2).
+    assert.equal(shouldClearVoiceOnPlayError(abortError, 1, 2), false);
+  });
+
+  it('a stale real error never clears the channel either', () => {
+    // Even a genuine failure of the old line must not touch the new
+    // line's state — the newer generation owns the channel.
+    assert.equal(shouldClearVoiceOnPlayError(notAllowedError, 1, 2), false);
+  });
+
+  it('a current AbortError never clears the channel', () => {
+    // An AbortError is an interruption, not a failure, even if no
+    // newer line has started yet.
+    assert.equal(shouldClearVoiceOnPlayError(abortError, 2, 2), false);
+  });
+
+  it('a genuine failure of the current line clears the channel', () => {
+    assert.equal(shouldClearVoiceOnPlayError(notAllowedError, 2, 2), true);
+    // A bare rejection (no error object) of the current line also clears.
+    assert.equal(shouldClearVoiceOnPlayError(null, 2, 2), true);
+    assert.equal(shouldClearVoiceOnPlayError(undefined, 2, 2), true);
+  });
+
+  it('the full VO11 -> VO10 sequence keeps VO10 owning the channel', () => {
+    // VO11 starts: generation 1, priority 3 (ducking on).
+    let currentPriority: number | null = VOICE_PRIORITIES.golemDefeated;
+    let ducked = true;
+    let currentGeneration = 1;
+    assert.equal(currentPriority, VOICE_PRIORITIES.golemDefeated);
+    assert.equal(ducked, true);
+    assert.equal(currentGeneration, 1);
+    // VO10 interrupts: generation 2, priority 1 (ducking stays on).
+    currentPriority = VOICE_PRIORITIES.victory;
+    currentGeneration = 2;
+    // VO11's play() rejects with AbortError (stale generation 1).
+    if (shouldClearVoiceOnPlayError(abortError, 1, currentGeneration)) {
+      currentPriority = null;
+      ducked = false;
+    }
+    assert.equal(currentPriority, VOICE_PRIORITIES.victory); // still VO10's priority
+    assert.equal(ducked, true); // ducking stays on during VO10
+    // A low-priority combo line cannot interrupt VO10 afterwards.
+    assert.equal(shouldInterruptVoice(currentPriority, true, 6), false);
+    // VO10 ends naturally: the channel clears (ended path).
+    currentPriority = null;
+    ducked = false;
+    assert.equal(currentPriority, null);
+    assert.equal(ducked, false);
+  });
+
+  it('a real failure of the current line lets the next line start cleanly', () => {
+    // VO10 (generation 2) fails genuinely: the channel clears, so a
+    // later line is not blocked by a stale priority.
+    assert.equal(shouldClearVoiceOnPlayError(notAllowedError, 2, 2), true);
+    assert.equal(shouldInterruptVoice(null, false, 6), true);
+  });
+});
+
+describe('sfxPoolDecision', () => {
+  it('plays while a slot is free', () => {
+    assert.deepEqual(sfxPoolDecision([], 7, 4), { action: 'play' });
+    assert.deepEqual(sfxPoolDecision([7, 7, 7], 7, 4), { action: 'play' });
+  });
+
+  it('skips when the pool is full and the new sound does not outrank the worst', () => {
+    assert.deepEqual(sfxPoolDecision([5, 5, 5, 5], 7, 4), { action: 'skip' });
+    assert.deepEqual(sfxPoolDecision([2, 5, 5, 5], 7, 4), { action: 'skip' });
+  });
+
+  it('steals the lowest-priority slot when the new sound outranks it', () => {
+    assert.deepEqual(sfxPoolDecision([5, 5, 5, 5], 2, 4), {
+      action: 'steal',
+      stealPriority: 5,
+    });
+    assert.deepEqual(sfxPoolDecision([7, 7, 7, 7], 5, 4), {
+      action: 'steal',
+      stealPriority: 7,
+    });
+  });
+});
+
+describe('priorities', () => {
+  it('victory outranks golem-defeated outranks combo lines; tap is lowest', () => {
+    assert.equal(VOICE_PRIORITIES.victory, 1);
+    assert.equal(VOICE_PRIORITIES.youHaveFallen, 1);
+    assert.equal(VOICE_PRIORITIES.golemDefeated, 3);
+    assert.equal(VOICE_PRIORITIES.doubleHit, 6);
+    assert.equal(VOICE_PRIORITIES.tripleHit, 6);
+    assert.equal(SFX_PRIORITIES.coreExplosion, 2);
+    assert.equal(SFX_PRIORITIES.crystalBreaking, 4);
+    assert.equal(SFX_PRIORITIES.tap, 7);
   });
 });
 

@@ -18,7 +18,10 @@ import { createRoot } from 'react-dom/client';
 import { navigateTo, showShareSheet, showToast } from '@devvit/web/client';
 import { useGame } from './hooks/useGame';
 import { useMusic } from './hooks/useMusic';
-import { playTap, preloadTap } from './audio';
+import { playFightAudioEvent, playVoice, preloadAudio } from './audio';
+import { deriveFightAudioEvents } from '../shared/fight-audio';
+import { ONE_TIME_VOICE_KEYS } from '../shared/audio-core';
+import type { VoiceKey } from '../shared/audio-core';
 import { AudioControls } from './components/AudioControls';
 import { GolemSprite } from './components/GolemSprite';
 import type { GolemVisualState } from './components/GolemSvg';
@@ -287,6 +290,14 @@ const FightScreen = ({
   );
   const arenaRef = useRef<HTMLDivElement>(null);
   const endedRef = useRef(false);
+  // Fight audio (6 Dec 2026): sounds are NEVER played from a button
+  // press directly. Handlers only record which attack was attempted;
+  // a state-diff effect below derives every sound from the actual
+  // fight-state transition, so a sound only plays when the game
+  // accepted the action (whiffs and cooldown rejections stay silent).
+  const lastAttackKindRef = useRef<'basic' | 'heavy' | null>(null);
+  const prevFightRef = useRef(fight);
+  const playedVoiceRef = useRef(new Set<VoiceKey>());
   // Attack animation: incremented on every attack attempt — drives the
   // player lunge, the sword swing + slash trail, and the golem hit flash.
   // (The old build had no visible swing at all; the user reported it.)
@@ -371,6 +382,34 @@ const FightScreen = ({
     }
   }, [fight, onEnd]);
 
+  // Derive fight audio from state transitions (see fight-audio.ts).
+  // Runs after every fight change: attack handlers, the 100ms loop,
+  // dodge/smash. One-time announcer lines (golem-awakens, core-exposed,
+  // finish-it) are deduped here so repeated state updates can never
+  // replay them.
+  useEffect(() => {
+    const prev = prevFightRef.current;
+    prevFightRef.current = fight;
+    if (prev === fight) return;
+    const lastAttack = lastAttackKindRef.current;
+    lastAttackKindRef.current = null;
+    const events = deriveFightAudioEvents(prev, fight, {
+      lastAttack,
+      bossMaxHp: boss.maxHp,
+    });
+    for (const event of events) {
+      if (
+        event.kind === 'voice' &&
+        ONE_TIME_VOICE_KEYS.has(event.key) &&
+        playedVoiceRef.current.has(event.key)
+      ) {
+        continue;
+      }
+      if (event.kind === 'voice') playedVoiceRef.current.add(event.key);
+      playFightAudioEvent(event);
+    }
+  }, [fight, boss.maxHp]);
+
   const phase = phaseForHpFraction(fight.bossHp / boss.maxHp);
   const coreExposed = fight.spikeLeftHp <= 0 && fight.spikeRightHp <= 0;
   const timeLeftMs = Math.max(
@@ -400,9 +439,10 @@ const FightScreen = ({
   };
 
   const attackBody = (e: ReactMouseEvent) => {
-    // Tap SFX: every click/tap attack plays the short (0.2s) tap sound.
-    // Throttled inside playTap so rapid taps never stack overlaps.
-    playTap();
+    // Record the attempted attack; the state-diff effect plays the tap
+    // SFX only if the game accepts it (enough stamina). A whiff stays
+    // silent.
+    lastAttackKindRef.current = 'basic';
     const pos = arenaClickPos(e);
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
     if (fight.stamina >= STAMINA_COST_CLICK) {
@@ -421,8 +461,8 @@ const FightScreen = ({
     target: 'spike-left' | 'spike-right'
   ) => {
     e.stopPropagation();
-    // Tap SFX (see attackBody).
-    playTap();
+    // Record the attempted attack (see attackBody).
+    lastAttackKindRef.current = 'basic';
     const pos = arenaClickPos(e);
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
     if (fight.stamina >= STAMINA_COST_CLICK) {
@@ -437,8 +477,10 @@ const FightScreen = ({
     );
   };
   const heavyAttack = () => {
-    // Tap SFX (see attackBody) — heavy is also a tap/click attack.
-    playTap();
+    // Record the attempted heavy; the state-diff effect plays the
+    // heavy-attack SFX only if it lands (enough stamina + off
+    // cooldown). On cooldown or out of stamina it stays silent.
+    lastAttackKindRef.current = 'heavy';
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: true }));
     if (
       fight.stamina >= STAMINA_COST_HEAVY &&
@@ -794,13 +836,28 @@ const ResultScreen = ({
   xp,
   player,
   onReplay,
+  fresh,
 }: {
   init: InitResponse;
   result: FightResult;
   xp: XpBreakdown | null;
   player: PlayerState;
   onReplay: () => void;
+  /** True only when this screen follows a just-finished fight. */
+  fresh: boolean;
 }) => {
+  // Announcer result line (6 Dec 2026): Victory / You Have Fallen play
+  // only after the result is confirmed — i.e. on this screen, and only
+  // for a fresh result (not when re-entering with a stored result).
+  // The golem-defeated line already played when the golem fell, so
+  // Victory follows it here, never overlapping (single voice channel).
+  const resultVoicePlayedRef = useRef(false);
+  useEffect(() => {
+    if (fresh && !resultVoicePlayedRef.current) {
+      resultVoicePlayedRef.current = true;
+      playVoice(result.won ? 'victory' : 'youHaveFallen');
+    }
+  }, [fresh, result.won]);
   const { boss, leaderboard, tomorrowTeaser } = init;
   // Show the just-submitted score on the board right away: the leaderboard
   // from init is from before the fight, so merge our own entry in (the
@@ -979,6 +1036,10 @@ const GameShell = ({
       ? { name: 'result', result: stored, xp: stored.xp, player: init.player }
       : { name: 'lobby' }
   );
+  // True only when the result screen follows a just-finished fight
+  // (not a stored result on re-entry) — the Victory / You Have Fallen
+  // line plays only for a fresh result.
+  const [freshResult, setFreshResult] = useState(false);
 
   const handleEnd = async (result: FightResult) => {
     const res = await submitResult(result);
@@ -995,12 +1056,15 @@ const GameShell = ({
         'Failed to save your result — reopen this post to try saving again.'
       );
     }
+    setFreshResult(true);
   };
 
   const startFight = () => {
     music.start();
-    // Warm the tap SFX cache so the first attack has no load delay.
-    preloadTap();
+    // Warm the whole audio cache so the first sounds have no load
+    // delay, and open with the announcer's "prepare for battle" line.
+    preloadAudio();
+    playVoice('prepareBattle');
     setScreen({ name: 'fight' });
   };
 
@@ -1048,7 +1112,11 @@ const GameShell = ({
           result={screen.result}
           xp={screen.xp}
           player={screen.player}
-          onReplay={() => setScreen({ name: 'lobby' })}
+          fresh={freshResult}
+          onReplay={() => {
+            setFreshResult(false);
+            setScreen({ name: 'lobby' });
+          }}
         />
       )}
       {submitting && (
