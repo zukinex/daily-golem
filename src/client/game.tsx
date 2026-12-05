@@ -24,7 +24,9 @@ import { PlayerSprite } from './components/PlayerSprite';
 import {
   GOLEM_SPRITE_URLS,
   SPRITE_URLS,
+  golemSpriteForWeapon,
   preloadSprites,
+  preloadSpritesAsync,
 } from './components/spriteAssets';
 import {
   ELEMENT_COLORS,
@@ -291,18 +293,52 @@ const FightScreen = ({
     heavy: boolean;
   } | null>(null);
   const [hitFlashKey, setHitFlashKey] = useState(0);
-  // Sprites are preloaded in GameShell (lobby) and the splash, so by
-  // fight start they are cached — the SVG fallback shows until each
-  // image is ready, and the fight never waits on them.
+  // Loading gate (5 Dec 2026): the arena only appears once the required
+  // character assets are ready — today's golem sprite (the weapon
+  // full-body render, or the base intact sprite on easy days), the
+  // player sprite, and the arena background. Until then a loading
+  // state shows and NO character renders at all, so the old SVG
+  // characters can never flash at game start, on restart, or on
+  // re-entry. Sprites are preloaded in GameShell (lobby) and the
+  // splash, so the gate usually resolves instantly; the state sprites
+  // (spike break / core expose) warm in the background and never
+  // block the gate.
+  const [assetsReady, setAssetsReady] = useState(false);
   const [arenaBgFailed, setArenaBgFailed] = useState(false);
+  const golemSprite =
+    golemSpriteForWeapon(boss.weapon) ?? SPRITE_URLS.golemIntact;
 
   useEffect(() => {
+    let cancelled = false;
+    preloadSprites(GOLEM_SPRITE_URLS);
+    preloadSpritesAsync([
+      golemSprite,
+      SPRITE_URLS.playerIdle,
+      SPRITE_URLS.arenaBg,
+    ])
+      .then(() => {
+        if (cancelled) return;
+        // Restart the clock now that the arena is actually visible —
+        // the loading time must not eat into the 5-minute fight.
+        setFight(initialFight(boss, waypoints, Date.now()));
+        setAssetsReady(true);
+      })
+      // preloadSpritesAsync never rejects (it resolves on error too),
+      // but the promise must still have a rejection handler.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [golemSprite, boss, waypoints]);
+
+  useEffect(() => {
+    if (!assetsReady) return;
     const id = setInterval(() => {
       const now = Date.now();
       setFight((prev) => stepFight(prev, now, boss, waypoints));
     }, 100);
     return () => clearInterval(id);
-  }, [boss, waypoints]);
+  }, [assetsReady, boss, waypoints]);
 
   useEffect(() => {
     if (
@@ -419,10 +455,32 @@ const FightScreen = ({
     Math.ceil((fight.dodgeReadyAt - fight.now) / 1000)
   );
 
+  // Loading state: no character, no arena, no placeholder golem or
+  // player renders until the required sprites are ready.
+  if (!assetsReady) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-4">
+        <p className="text-lg font-bold text-white">
+          Loading today&apos;s golem...
+        </p>
+        <p className="text-sm text-gray-400">
+          Warming up the arena — one moment.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center gap-2 p-2">
-      {/* Boss + player bars */}
-      <div className="w-full max-w-md space-y-1">
+    // Mobile fight layout (5 Dec 2026): this column fills the shell's
+    // remaining height (flex-1 min-h-0) and never scrolls
+    // (overflow-hidden). Top = health bars, center = arena (flex-1, so
+    // it scales to the available height), bottom = notice + controls.
+    // The bottom padding clears the Android gesture bar / iPhone home
+    // indicator via the safe-area inset. Desktop/tablet keep working:
+    // the same column just has more room, and the arena stays 3/2.
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-hidden px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:gap-2">
+      {/* Boss + player bars — shrink-0 so they are never compressed */}
+      <div className="w-full max-w-md shrink-0 space-y-0.5">
         <div className="flex justify-between text-sm font-bold text-white">
           <span>
             {boss.elementName} Golem · {boss.tierName} · Phase {phase}
@@ -497,7 +555,7 @@ const FightScreen = ({
         2026 playtest: inside the arena it covered the golem's spikes
         whenever the golem stood high up). The slot keeps its height
         when no telegraph is active, so the arena never shifts. */}
-      <div className="flex h-8 items-center justify-center">
+      <div className="flex h-8 w-full max-w-md shrink-0 items-center justify-center">
         {fight.telegraph && (
           <div className="w-full animate-pulse rounded bg-red-600 px-3 py-2 text-center font-bold text-white">
             {telegraphText(fight.telegraph.kind)}
@@ -508,15 +566,21 @@ const FightScreen = ({
       {/* Arena — 3/2 so the whole fight (bars + arena + buttons) fits
         a phone screen without scrolling (5 Dec 2026 phone playtest:
         4/3 pushed the Dodge button below the fold). Waypoints are
-        clamped to y 33..62 for this ratio so the golem never clips. */}
-      <div
-        ref={arenaRef}
-        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-stone-700"
-        style={{
-          aspectRatio: '3 / 2',
-          background: `radial-gradient(ellipse at 50% 80%, ${colors.main}22, #1c1917 70%)`,
-        }}
-      >
+        clamped to y 33..62 for this ratio so the golem never clips.
+        The wrapper is flex-1 min-h-0, so the arena scales to the
+        available height: it stays 3/2 when there is room, and
+        max-h-full clamps it (never taller than the space) on very
+        short screens instead of pushing the controls off-screen. */}
+      <div className="flex min-h-0 w-full max-w-md flex-1 items-center justify-center">
+        <div
+          ref={arenaRef}
+          className="relative max-h-full overflow-hidden rounded-2xl border border-stone-700"
+          style={{
+            aspectRatio: '3 / 2',
+            width: '100%',
+            background: `radial-gradient(ellipse at 50% 80%, ${colors.main}22, #1c1917 70%)`,
+          }}
+        >
         {/* Option B painted arena — the old gradient stays underneath
           as fallback if the image fails to load. */}
         {!arenaBgFailed && (
@@ -666,12 +730,14 @@ const FightScreen = ({
           </div>
         </div>
       </div>
+      </div>
 
       {/* notice */}
-      <p className="h-5 text-center text-sm text-amber-200">{fight.notice}</p>
+      <p className="h-5 shrink-0 text-center text-sm text-amber-200">{fight.notice}</p>
 
-      {/* controls */}
-      <div className="flex w-full max-w-md gap-2">
+      {/* controls — shrink-0 so the buttons are never compressed off
+        the bottom of the screen; py-3.5 gives a 48px touch target. */}
+      <div className="flex w-full max-w-md shrink-0 gap-2">
         <button
           onClick={heavyAttack}
           disabled={
@@ -679,7 +745,7 @@ const FightScreen = ({
             fight.stamina < STAMINA_COST_HEAVY ||
             fight.status !== 'fighting'
           }
-          className="flex-1 cursor-pointer rounded-full bg-amber-600 px-4 py-3 font-bold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex-1 cursor-pointer rounded-full bg-amber-600 px-4 py-3.5 font-bold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Heavy Attack (25)
           {heavyCooldownSec > 0 ? ` · ${heavyCooldownSec}s` : ''}
@@ -689,7 +755,7 @@ const FightScreen = ({
           disabled={
             fight.now < fight.dodgeReadyAt || fight.status !== 'fighting'
           }
-          className="flex-1 cursor-pointer rounded-full bg-sky-600 px-4 py-3 font-bold text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex-1 cursor-pointer rounded-full bg-sky-600 px-4 py-3.5 font-bold text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Dodge
           {dodging
@@ -699,7 +765,10 @@ const FightScreen = ({
               : ''}
         </button>
       </div>
-      <p className="max-w-md text-center text-xs text-gray-400">
+      {/* Hint: hidden on phones — the same instructions are in the
+        lobby, and the lines cost ~32px that short screens need for
+        the arena + Dodge button. Shown on tablet/desktop. */}
+      <p className="hidden max-w-md shrink-0 text-center text-xs text-gray-400 sm:block">
         Click the golem = attack (10 dmg, uses 10 stamina) · click the
         crystal spike on its shoulder to break it · click small shardlings
         to smash them (+5 HP) · golden core exposed = body damage{' '}
@@ -882,14 +951,18 @@ const GameShell = ({
   // preload only ran when the fight mounted, so on a slow connection
   // the old SVG character showed for seconds at game start while the
   // sprite downloaded. Preloading here means the sprites are cached
-  // by the time the player taps Fight.
+  // by the time the player taps Fight. Today's weapon full-body
+  // sprite is included, so the fight loading gate usually resolves
+  // instantly.
+  const weaponSprite = golemSpriteForWeapon(init.boss.weapon);
   useEffect(() => {
     preloadSprites([
       ...GOLEM_SPRITE_URLS,
       SPRITE_URLS.playerIdle,
       SPRITE_URLS.arenaBg,
+      ...(weaponSprite ? [weaponSprite] : []),
     ]);
-  }, []);
+  }, [weaponSprite]);
   // In testing mode the daily lock is bypassed, so always start at the
   // lobby even when today's result already exists.
   const [screen, setScreen] = useState<Screen>(
@@ -920,9 +993,21 @@ const GameShell = ({
     setScreen({ name: 'fight' });
   };
 
+  const isFight = screen.name === 'fight';
   return (
-    <div className="min-h-screen bg-stone-900 pb-8">
-      <header className="flex items-center justify-between px-4 py-3">
+    // Fight layout (5 Dec 2026): the whole fight must fit ONE mobile
+    // viewport with no scrolling — HP bars on top, Dodge at the bottom.
+    // During a fight the shell is exactly 100dvh (dynamic viewport, so
+    // it matches the visible area under the mobile browser chrome) with
+    // overflow hidden; the FightScreen fills the remaining height and
+    // the arena flexes inside it. Lobby/result keep the old scrolling
+    // page (min-h-dvh) — they are long screens that are meant to scroll.
+    <div
+      className={`flex flex-col bg-stone-900 ${
+        isFight ? 'h-dvh overflow-hidden overscroll-none' : 'min-h-dvh pb-8'
+      }`}
+    >
+      <header className="flex shrink-0 items-center justify-between px-4 py-2 sm:py-3">
         <h1 className="text-xl font-bold text-white">Daily Golem</h1>
         <div className="flex items-center gap-2">
           <button
@@ -931,7 +1016,9 @@ const GameShell = ({
           >
             Music: {music.muted ? 'OFF' : 'ON'}
           </button>
-          <span className="text-xs text-gray-400">
+          {/* Hidden on phones: the same info is in the lobby, and the
+            header must stay one compact row on a 360px screen. */}
+          <span className="hidden text-xs text-gray-400 sm:inline">
             u/{init.player.username} · Lv {init.player.level} · Streak{' '}
             {init.player.streak} days
           </span>
@@ -955,10 +1042,14 @@ const GameShell = ({
       {submitting && (
         <p className="text-center text-sm text-gray-400">Saving result...</p>
       )}
-      <footer className="mt-6 text-center text-[11px] text-gray-500">
-        2D port of Crystal Golem (own IP) · Original music: &quot;Five
-        Armies&quot; by Kevin MacLeod (CC-BY 4.0)
-      </footer>
+      {/* Footer hidden during a fight: it cost ~40px of vertical space
+        and pushed the Dodge button below the fold on short phones. */}
+      {!isFight && (
+        <footer className="mt-6 text-center text-[11px] text-gray-500">
+          2D port of Crystal Golem (own IP) · Original music: &quot;Five
+          Armies&quot; by Kevin MacLeod (CC-BY 4.0)
+        </footer>
+      )}
     </div>
   );
 };

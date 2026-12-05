@@ -7,6 +7,7 @@ import {
   setIndexForDay,
   weaponFor,
   WEAPON_SETS,
+  WEAPON_SPRITE_FILES,
   getBossForDate,
   getTomorrowTeaser,
   getWaypoints,
@@ -72,8 +73,33 @@ describe('tier / set rotation', () => {
     assert.equal(weaponFor('easy', 0), null);
     assert.equal(weaponFor('medium', 0), 'Stone Mace');
     assert.equal(weaponFor('hard', 0), 'Crystal Hammer');
-    assert.equal(weaponFor('medium', 9), 'Saw Sword');
+    assert.equal(weaponFor('medium', 9), 'Thorn Whip');
     assert.equal(weaponFor('hard', 9), 'Twin Crystal Swords');
+  });
+
+  it('every weapon in the sets has one of the 12 new full-body sprites', () => {
+    // 5 Dec 2026: the 12 redesigns replaced every old weapon name, so
+    // no slot may reference a weapon without a sprite — an unmapped
+    // weapon would fall back to the base golem + SVG overlay.
+    const spriteNames = Object.keys(WEAPON_SPRITE_FILES);
+    assert.equal(spriteNames.length, 12);
+    for (const set of WEAPON_SETS) {
+      assert.ok(
+        spriteNames.includes(set.medium),
+        `medium weapon ${set.medium} has no sprite`
+      );
+      assert.ok(
+        spriteNames.includes(set.hard),
+        `hard weapon ${set.hard} has no sprite`
+      );
+    }
+    // Every one of the 12 designs is actually used by at least one slot.
+    for (const name of spriteNames) {
+      assert.ok(
+        WEAPON_SETS.some((s) => s.medium === name || s.hard === name),
+        `weapon ${name} has a sprite but no slot uses it`
+      );
+    }
   });
 });
 

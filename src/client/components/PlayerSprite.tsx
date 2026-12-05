@@ -33,12 +33,12 @@ export const PlayerSprite = ({ swingKey, swinging, heavy }: PlayerSvgProps) => {
 
   return (
     <div className="relative h-full w-full">
-      {/* SVG underneath until the sprite loads — never a blank avatar. */}
-      {!loaded && (
-        <div className="absolute inset-0">
-          <PlayerSvg swingKey={swingKey} swinging={swinging} heavy={heavy} />
-        </div>
-      )}
+      {/* While the sprite is still loading, render nothing — the old
+        SVG player must NOT show at game start (5 Dec 2026: it showed
+        for seconds on a slow connection, same flash the golem had
+        before its own fix). The SVG only ever shows on permanent
+        failure (the early return above). The fight loading gate
+        preloads this sprite, so the gap is normally nil. */}
       <div
         key={swinging ? swingKey : 'idle'}
         className={`absolute inset-0 ${chopClass ?? ''}`}

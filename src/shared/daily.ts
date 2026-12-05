@@ -51,22 +51,50 @@ export type WeaponSet = {
 };
 
 /**
+ * Full-body golem sprite file for each of the 12 new weapon designs
+ * (5 Dec 2026 redesign series). Each file is the complete golem holding
+ * that weapon, so it replaces the base golem sprite (and the SVG weapon
+ * overlay) while the golem is intact. Files live in public/sprites/ and
+ * are copied verbatim to dist/client/ — see spriteAssets.ts.
+ * Every name used in WEAPON_SETS must have an entry here.
+ */
+export const WEAPON_SPRITE_FILES: Record<string, string> = {
+  'Crystal Hammer': 'golem-weapon-crystal-hammer.webp',
+  'Twin Crystal Swords': 'golem-weapon-twin-crystal-swords.webp',
+  'Crystal Sword': 'golem-weapon-crystal-sword.webp',
+  'Crystal Spear': 'golem-weapon-crystal-spear.webp',
+  'Crystal Trident': 'golem-weapon-crystal-trident.webp',
+  'Crystal Scythe': 'golem-weapon-crystal-scythe.webp',
+  'Spiked Chain': 'golem-weapon-spiked-chain.webp',
+  'Thorn Whip': 'golem-weapon-thorn-whip.webp',
+  'Spiked Shield': 'golem-weapon-spiked-shield.webp',
+  'Crystal Bow': 'golem-weapon-crystal-bow.webp',
+  'Stone Mace': 'golem-weapon-stone-mace.webp',
+  'Crystal Axe': 'golem-weapon-crystal-axe.webp',
+};
+
+/**
  * 10 weapon sets (English names, shown in-game).
  * Rotation 1 (days 1-15) was set by the user; rotation 2 (days 16-30)
  * was invented by Muse at the user's request (2 Dec 2026) so players
  * don't get bored. Easy tier always fights bare-fisted (no weapon).
+ * 5 Dec 2026: every slot now uses one of the 12 new weapon designs —
+ * the old names with no redesign (Stone Axe, Lava Club, Stone Staff,
+ * Ice Hammer, Fire Sword, Lava Axe, Chain Mace, Lightning Spear, Saw
+ * Sword) were replaced, so no outdated weapon reference remains in
+ * the active gameplay configuration.
  */
 export const WEAPON_SETS: WeaponSet[] = [
   { medium: 'Stone Mace', hard: 'Crystal Hammer' },
-  { medium: 'Stone Axe', hard: 'Crystal Sword' },
-  { medium: 'Lava Club', hard: 'Crystal Spear' },
-  { medium: 'Stone Staff', hard: 'Crystal Trident' },
+  { medium: 'Crystal Axe', hard: 'Crystal Sword' },
+  { medium: 'Spiked Chain', hard: 'Crystal Spear' },
+  { medium: 'Thorn Whip', hard: 'Crystal Trident' },
+  { medium: 'Spiked Shield', hard: 'Crystal Scythe' },
+  { medium: 'Crystal Bow', hard: 'Twin Crystal Swords' },
+  { medium: 'Stone Mace', hard: 'Crystal Spear' },
+  { medium: 'Crystal Axe', hard: 'Crystal Trident' },
   { medium: 'Spiked Chain', hard: 'Crystal Scythe' },
-  { medium: 'Thorn Whip', hard: 'Ice Hammer' },
-  { medium: 'Spiked Shield', hard: 'Fire Sword' },
-  { medium: 'Crystal Bow', hard: 'Lava Axe' },
-  { medium: 'Chain Mace', hard: 'Lightning Spear' },
-  { medium: 'Saw Sword', hard: 'Twin Crystal Swords' },
+  { medium: 'Thorn Whip', hard: 'Twin Crystal Swords' },
 ];
 
 /** Weapon the golem carries for a tier/set, or null on easy (bare fists). */

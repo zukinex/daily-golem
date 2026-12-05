@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { GolemSvg, WeaponShape } from './GolemSvg';
 import type { GolemSvgProps, GolemVisualState } from './GolemSvg';
-import { SPRITE_URLS } from './spriteAssets';
+import { SPRITE_URLS, golemSpriteForWeapon } from './spriteAssets';
 
 export type GolemSpriteProps = GolemSvgProps;
 
@@ -35,8 +35,19 @@ const spriteForState = (props: GolemSvgProps): string => {
   if (props.coreExposed) return SPRITE_URLS.golemCoreExposed;
   if (props.spikeLeftBroken) return SPRITE_URLS.golemSpikeLeftBroken;
   if (props.spikeRightBroken) return SPRITE_URLS.golemSpikeRightBroken;
-  return SPRITE_URLS.golemIntact;
+  // Intact: the 12 new weapon designs are full-body renders (golem +
+  // weapon baked in), so the weapon's sprite replaces the base golem
+  // sprite. Spike-broken / core-exposed states have no weapon renders,
+  // so they keep the base state sprites (below) + the SVG weapon
+  // overlay, which already handles all 12 weapon names.
+  return golemSpriteForWeapon(props.weapon) ?? SPRITE_URLS.golemIntact;
 };
+
+/** True when the src is one of the 12 weapon full-body renders — the
+ * weapon is baked into the image, so the SVG weapon overlay must NOT
+ * be drawn on top of it (it would double the weapon). */
+const isWeaponSprite = (src: string): boolean =>
+  src.startsWith('sprites/golem-weapon-');
 
 /** Visual-state treatment, mirroring the classes GolemSvg applies to
  * its <svg> (dead / gone / hit / telegraph / idle). */
@@ -128,10 +139,13 @@ export const GolemSprite = (props: GolemSvgProps) => {
       )}
       {/* Weapon overlay at the right fist — same anchor as the SVG
        * (x 76%, y 70% of the container). Hidden while the SVG fallback
-       * shows, because the fallback draws its own weapon. The wrapper
-       * carries the same sprite transform so the weapon stays gripped
-       * on the fist after the scale-up (the fist moves with the img). */}
-      {props.weapon && displaySrc !== null && (
+       * shows, because the fallback draws its own weapon, AND hidden
+       * while a weapon full-body sprite is on screen, because that
+       * render already has the weapon baked in (drawing the overlay
+       * would double it). The wrapper carries the same sprite transform
+       * so the weapon stays gripped on the fist after the scale-up
+       * (the fist moves with the img). */}
+      {props.weapon && displaySrc !== null && !isWeaponSprite(displaySrc) && (
         <div
           className="pointer-events-none absolute inset-0"
           style={{
