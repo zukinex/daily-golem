@@ -15,7 +15,7 @@ import './index.css';
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { showShareSheet, showToast } from '@devvit/web/client';
+import { navigateTo, showShareSheet, showToast } from '@devvit/web/client';
 import { useGame } from './hooks/useGame';
 import { useMusic } from './hooks/useMusic';
 import { GolemSprite } from './components/GolemSprite';
@@ -291,17 +291,10 @@ const FightScreen = ({
     heavy: boolean;
   } | null>(null);
   const [hitFlashKey, setHitFlashKey] = useState(0);
-  // Option B sprites: lazy-load at fight start (never in the lobby /
-  // splash). The SVG fallback shows until each image is ready, and the
-  // fight never waits on them.
+  // Sprites are preloaded in GameShell (lobby) and the splash, so by
+  // fight start they are cached — the SVG fallback shows until each
+  // image is ready, and the fight never waits on them.
   const [arenaBgFailed, setArenaBgFailed] = useState(false);
-  useEffect(() => {
-    preloadSprites([
-      ...GOLEM_SPRITE_URLS,
-      SPRITE_URLS.playerIdle,
-      SPRITE_URLS.arenaBg,
-    ]);
-  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -806,8 +799,19 @@ const ResultScreen = ({
         Copy Result to Comments
       </button>
       <p className="max-w-md text-center text-xs text-gray-400">
-        Tap to copy your result, then paste it as a comment under this post.
+        Tap to copy your result, then paste it in the comments on this
+        post — tap View Comments to jump there.
       </p>
+      <button
+        onClick={() =>
+          void navigateTo(
+            `https://www.reddit.com/r/${init.subredditName}/comments/${init.postId}/`
+          )
+        }
+        className="w-full max-w-md cursor-pointer rounded-full bg-white/10 px-6 py-3 font-bold text-white transition-colors hover:bg-white/20"
+      >
+        View Comments
+      </button>
       {init.allowReplay && (
         <button
           onClick={onReplay}
@@ -873,6 +877,19 @@ const GameShell = ({
 }) => {
   const music = useMusic();
   const stored = init.player.todayResult;
+  // Preload the golem/player/arena sprites as soon as the game loads
+  // (lobby) — NOT at fight start. 5 Dec 2026 phone playtest: the
+  // preload only ran when the fight mounted, so on a slow connection
+  // the old SVG character showed for seconds at game start while the
+  // sprite downloaded. Preloading here means the sprites are cached
+  // by the time the player taps Fight.
+  useEffect(() => {
+    preloadSprites([
+      ...GOLEM_SPRITE_URLS,
+      SPRITE_URLS.playerIdle,
+      SPRITE_URLS.arenaBg,
+    ]);
+  }, []);
   // In testing mode the daily lock is bypassed, so always start at the
   // lobby even when today's result already exists.
   const [screen, setScreen] = useState<Screen>(

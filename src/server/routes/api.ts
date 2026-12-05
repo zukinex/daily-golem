@@ -168,6 +168,7 @@ api.get('/init', async (c) => {
     return c.json<InitResponse>({
       type: 'init',
       postId,
+      subredditName: context.subredditName ?? 'daily-golem_dev',
       dateKey,
       boss,
       player,

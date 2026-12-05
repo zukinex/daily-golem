@@ -62,8 +62,10 @@ export const GolemSprite = (props: GolemSvgProps) => {
   // Src actually on screen. A state change (spike break / core expose)
   // keeps the PREVIOUS sprite visible until the new one has loaded, so
   // the SVG fallback (the old character) never flashes mid-fight. The
-  // SVG only ever shows before the first sprite has loaded, or when a
-  // sprite has failed for good.
+  // SVG only ever shows when a sprite has failed for good — never
+  // while loading (5 Dec 2026: it showed for seconds at game start
+  // on a slow connection). Sprites are preloaded from the lobby and
+  // the splash, so the first sprite is normally cached already.
   const [shownSrc, setShownSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,12 +103,12 @@ export const GolemSprite = (props: GolemSvgProps) => {
 
   return (
     <div className="relative h-full w-full">
-      {/* SVG underneath only before ANY sprite has loaded (first paint). */}
-      {displaySrc === null && (
-        <div className="absolute inset-0">
-          <GolemSvg {...props} />
-        </div>
-      )}
+      {/* While the first sprite is still loading, render nothing —
+        the old SVG character must NOT show at game start (5 Dec 2026
+        phone playtest: it showed for seconds on 4G while the sprite
+        downloaded). Sprites are preloaded from the lobby/splash, so
+        this gap is brief; on permanent failure the early return above
+        shows the SVG instead. */}
       {displaySrc !== null && (
         <img
           src={displaySrc}

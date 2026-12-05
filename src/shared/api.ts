@@ -38,6 +38,8 @@ export type PlayerState = {
 export type InitResponse = {
   type: 'init';
   postId: string;
+  /** Subreddit the post lives in — the client builds the comments URL from it. */
+  subredditName: string;
   /** UTC date key `YYYY-MM-DD` for today. */
   dateKey: string;
   boss: BossSpec;

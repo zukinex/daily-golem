@@ -76,8 +76,33 @@ export const WeaponShape = ({ weapon }: { weapon: string }) => {
   if (weapon.includes('Axe')) {
     return (
       <g>
-        <rect x={-4} y={-80} width={8} height={80} rx={3} {...props} />
-        <polygon points="4,-80 34,-72 30,-48 4,-56" {...props} />
+        {/* Wooden handle — brown, so it reads as a haft, not a flagpole. */}
+        <rect
+          x={-5}
+          y={-82}
+          width={10}
+          height={82}
+          rx={4}
+          fill="#92400e"
+          stroke="#44403c"
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+        {/* Axe head: a curved fan blade flaring right from the haft,
+          with a convex cutting edge — not a flat quad (5 Dec 2026
+          phone playtest: the flat blade read as a kid's flag). */}
+        <path
+          d="M 5 -86 Q 32 -92 42 -74 Q 46 -58 36 -48 Q 18 -50 5 -58 Z"
+          {...props}
+        />
+        {/* Cutting-edge highlight along the outer curve. */}
+        <path
+          d="M 34 -86 Q 42 -74 40 -60"
+          fill="none"
+          stroke="#fafaf9"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
       </g>
     );
   }

@@ -1,10 +1,26 @@
 import './index.css';
 
 import { context, requestExpandedMode } from '@devvit/web/client';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import {
+  GOLEM_SPRITE_URLS,
+  SPRITE_URLS,
+  preloadSprites,
+} from './components/spriteAssets';
 
 export const Splash = () => {
+  // Warm the sprite cache while the player reads the splash, so the
+  // golem art is ready the moment the game expands (5 Dec 2026: the
+  // old SVG character showed for seconds at game start on a slow
+  // connection because preloading only started at fight mount).
+  useEffect(() => {
+    preloadSprites([
+      ...GOLEM_SPRITE_URLS,
+      SPRITE_URLS.playerIdle,
+      SPRITE_URLS.arenaBg,
+    ]);
+  }, []);
   return (
     <div className="flex relative flex-col justify-center items-center min-h-screen gap-4 bg-stone-900">
       <div className="flex flex-col items-center gap-2 px-4">
