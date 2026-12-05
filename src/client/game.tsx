@@ -18,6 +18,8 @@ import { createRoot } from 'react-dom/client';
 import { navigateTo, showShareSheet, showToast } from '@devvit/web/client';
 import { useGame } from './hooks/useGame';
 import { useMusic } from './hooks/useMusic';
+import { playTap, preloadTap } from './audio';
+import { AudioControls } from './components/AudioControls';
 import { GolemSprite } from './components/GolemSprite';
 import type { GolemVisualState } from './components/GolemSvg';
 import { PlayerSprite } from './components/PlayerSprite';
@@ -398,6 +400,9 @@ const FightScreen = ({
   };
 
   const attackBody = (e: ReactMouseEvent) => {
+    // Tap SFX: every click/tap attack plays the short (0.2s) tap sound.
+    // Throttled inside playTap so rapid taps never stack overlaps.
+    playTap();
     const pos = arenaClickPos(e);
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
     if (fight.stamina >= STAMINA_COST_CLICK) {
@@ -416,6 +421,8 @@ const FightScreen = ({
     target: 'spike-left' | 'spike-right'
   ) => {
     e.stopPropagation();
+    // Tap SFX (see attackBody).
+    playTap();
     const pos = arenaClickPos(e);
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: false }));
     if (fight.stamina >= STAMINA_COST_CLICK) {
@@ -430,6 +437,8 @@ const FightScreen = ({
     );
   };
   const heavyAttack = () => {
+    // Tap SFX (see attackBody) — heavy is also a tap/click attack.
+    playTap();
     setAttackAnim((a) => ({ id: (a?.id ?? 0) + 1, heavy: true }));
     if (
       fight.stamina >= STAMINA_COST_HEAVY &&
@@ -990,6 +999,8 @@ const GameShell = ({
 
   const startFight = () => {
     music.start();
+    // Warm the tap SFX cache so the first attack has no load delay.
+    preloadTap();
     setScreen({ name: 'fight' });
   };
 
@@ -1010,6 +1021,7 @@ const GameShell = ({
       <header className="flex shrink-0 items-center justify-between px-4 py-2 sm:py-3">
         <h1 className="text-xl font-bold text-white">Daily Golem</h1>
         <div className="flex items-center gap-2">
+          <AudioControls />
           <button
             onClick={() => music.toggle()}
             className="cursor-pointer rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-white/20"
