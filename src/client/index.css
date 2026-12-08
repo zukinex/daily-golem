@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 
+/* Page background (7 Dec 2026): the fight shell is min-h-svh, so when
+ * the mobile URL bar hides and the iframe grows taller than the shell,
+ * the strip below the shell must stay dark, not default white. */
+html,
+body {
+  background-color: #1c1917;
+}
+
 /* Daily Golem fight animations (3 Dec 2026 redesign).
  * - player-lunge: the fighter dashes toward the golem on every attack.
  * - sword-swing / slash-trail: the crystal sword sweeps visibly with a
@@ -171,4 +179,280 @@
 .sprite-chop-heavy {
   animation: sprite-chop-heavy 0.5s ease-out;
   transform-origin: 50% 100%;
+}
+
+/* Golem weapon swing (8 Dec 2026, v10): the golem's held weapon is a
+ * static cutout, so on the phone it read as decoration — the user
+ * reported it never moves during a fight. On every player attack
+ * (click / heavy) the weapon layer now rotates around its GRIP
+ * (transform-origin = the weapon anchor, set inline per weapon) and
+ * returns to rest.
+ *
+ * v9 (0.35s, -55/+30 basic) was REJECTED by the user as too subtle —
+ * "bukan kayak yang di v9". The reference is the Minecraft Iron
+ * Golem: it raises its arms HIGH above its head, then SLAMS them
+ * down in one huge, slow, powerful arc. v10 copies that read: a
+ * slow deliberate wind-up (blade way up, ~-100°), a fast hard slam
+ * (~+65°), then a settle back to rest. Heavy is bigger and slower
+ * (-115°/+80° over 0.8s). The rest pose is unchanged — the
+ * keyframes start and end at rotate(0), and the grip stays on the
+ * fist because the pivot IS the grip point. Per-keyframe easing:
+ * ease-in-out up (steady raise), ease-in into the slam (accelerate),
+ * ease-out back (settle). The arena clips overflow, so the slam
+ * angle is capped — the blade tip must not dive far below the arena
+ * bottom at the extreme (verified by the v10 probe). */
+
+@keyframes golem-weapon-swing {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    transform: rotate(-100deg);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: rotate(65deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes golem-weapon-swing-heavy {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    transform: rotate(-115deg);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: rotate(80deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.golem-weapon-swing {
+  animation: golem-weapon-swing 0.6s;
+}
+
+.golem-weapon-swing-heavy {
+  animation: golem-weapon-swing-heavy 0.8s;
+}
+
+/* Arm swing (11 Dec 2026 pilot, Crystal Sword only): the whole arm +
+ * sword rotate around the SHOULDER (transform-origin = the shoulder
+ * pivot), not the weapon around the grip. The fist never twists away
+ * from the forearm, so the weapon always looks gripped — the v9/v10
+ * failure. Angles are SMALLER than the v10 weapon swing because the
+ * arm is longer than the blade: the fist travels farther per degree
+ * (a -70° arm wind-up already lifts the fist to shoulder height).
+ * Basic: slow wind-up to -70° (arm raised), fast slam to +45° (arm
+ * driven down across the front), settle back to rest, 0.6s. Heavy:
+ * -85°/+60° over 0.8s. Same easing pattern as the weapon swing.
+ * The rest pose is unchanged — the keyframes start and end at
+ * rotate(0). */
+
+@keyframes golem-arm-swing {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    transform: rotate(-70deg);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: rotate(45deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes golem-arm-swing-heavy {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    transform: rotate(-85deg);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: rotate(60deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.golem-arm-swing {
+  animation: golem-arm-swing 0.6s;
+}
+
+.golem-arm-swing-heavy {
+  animation: golem-arm-swing-heavy 0.8s;
+}
+
+/* Boss-attack swing (8 Dec 2026, v13): the golem's weapon swings when
+ * the GOLEM attacks (a boss telegraph starts), NOT when the player
+ * clicks — so a golem attack reads differently from a player attack.
+ * The swing SPANS the 1.5s telegraph (TELEGRAPH_MS): a slow deliberate
+ * wind-up while the warning shows, then a fast slam that lands just
+ * before the attack resolves at 1.5s (slam at 85% = ~1.28s, so the
+ * weapon hits the ground and the damage follows ~0.2s later —
+ * cause then effect). Same arcs as the arm swing (-70°/+45° basic,
+ * -85°/+60° heavy); only the timing is stretched. The weapon-swing
+ * variants are the same timing for the v10 fallback (arm layer
+ * failed to load): same arcs as the weapon swing (-100°/+65° basic,
+ * -115°/+80° heavy). The rest pose is unchanged — the keyframes
+ * start and end at rotate(0). */
+
+@keyframes golem-arm-swing-boss {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(-70deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(45deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes golem-arm-swing-boss-heavy {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(-85deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(60deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.golem-arm-swing-boss {
+  animation: golem-arm-swing-boss 1.5s;
+}
+
+.golem-arm-swing-boss-heavy {
+  animation: golem-arm-swing-boss-heavy 1.5s;
+}
+
+/* LEFT arm boss swing (v15, 8 Dec 2026: Spiked Chain / Crystal
+ * Scythe) — the mirror of the right arm boss swing. The left arm
+ * winds up CLOCKWISE (+70°/+85° at 70%) so the left fist, which
+ * holds the weapon, lifts across the chest, then slams back
+ * counter-clockwise (-45°/-60° at 85%) and settles to rest. Same
+ * 1.5s telegraph timing as the right arm swing; the keyframes start
+ * and end at rotate(0), so the rest pose is unchanged. */
+
+@keyframes golem-arm-left-swing-boss {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(70deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(-45deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes golem-arm-left-swing-boss-heavy {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(85deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(-60deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.golem-arm-left-swing-boss {
+  animation: golem-arm-left-swing-boss 1.5s;
+}
+
+.golem-arm-left-swing-boss-heavy {
+  animation: golem-arm-left-swing-boss-heavy 1.5s;
+}
+
+@keyframes golem-weapon-swing-boss {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(-100deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(65deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes golem-weapon-swing-boss-heavy {
+  0% {
+    transform: rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: rotate(-115deg);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: rotate(80deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.golem-weapon-swing-boss {
+  animation: golem-weapon-swing-boss 1.5s;
+}
+
+.golem-weapon-swing-boss-heavy {
+  animation: golem-weapon-swing-boss-heavy 1.5s;
 }

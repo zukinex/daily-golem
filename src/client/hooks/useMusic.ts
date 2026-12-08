@@ -1,6 +1,8 @@
 // Daily Golem — background music hook.
-// Track: "Five Armies" by Kevin MacLeod (CC-BY 4.0), 60s loop, file
-// public/music.mp3 (same file as the Decentraland original).
+// Track: AI battle loop (Stable Audio, user-owned, commercial use OK),
+// 30s loop, file public/audio/golem-battle-loop.mp3. Replaced "Five
+// Armies" by Kevin MacLeod (CC-BY 4.0) on 7 Dec 2026 — the old file
+// public/music.mp3 is kept in the repo, unused.
 // Browsers block autoplay before a user gesture, so playback starts from
 // the "Fight Today's Golem" button click. The header toggle
 // pauses/resumes. Volume lives in the shared audio manager
@@ -11,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { musicVolume, subscribeVolumes, subscribeDucking } from '../audio';
 
-const MUSIC_URL = 'music.mp3';
+const MUSIC_URL = 'audio/golem-battle-loop.mp3';
 
 export const useMusic = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);

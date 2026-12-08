@@ -149,15 +149,18 @@ describe('deriveFightAudioEvents', () => {
     );
   });
 
-  it('first telegraph plays golem-awakens; player HP loss plays player-hit; dodge acceptance plays dodge', () => {
+  it('first telegraph no longer plays golem-awakens (it plays at FIGHT in the opening countdown); player HP loss plays player-hit; dodge acceptance plays dodge', () => {
     const s0 = fresh();
     const s1: FightState = {
       ...s0,
       telegraph: { kind: 'slam', resolveAt: T0 + 1500 },
     };
+    // The telegraph trigger was removed 6 Dec 2026: golem-awakens now
+    // plays once at FIGHT in the opening countdown (game.tsx), so a
+    // telegraph must not emit it from a state transition.
     assert.deepEqual(
       kinds(deriveFightAudioEvents(s0, s1, { lastAttack: null, bossMaxHp: 100 })),
-      ['voice:golemAwakens']
+      []
     );
     const s2 = { ...s1, playerHp: s1.playerHp - 11 };
     assert.deepEqual(
@@ -169,6 +172,30 @@ describe('deriveFightAudioEvents', () => {
       kinds(deriveFightAudioEvents(s2, s3, { lastAttack: null, bossMaxHp: 100 })),
       ['dodge']
     );
+  });
+
+  it('golem-awakens is never emitted from state transitions (a second telegraph also stays silent)', () => {
+    const s0 = fresh();
+    const s1: FightState = {
+      ...s0,
+      telegraph: { kind: 'slam', resolveAt: T0 + 1500 },
+    };
+    const s2: FightState = { ...s1, telegraph: null };
+    const s3: FightState = {
+      ...s2,
+      telegraph: { kind: 'dash', resolveAt: T0 + 1500 },
+    };
+    for (const [prev, next] of [
+      [s0, s1],
+      [s1, s2],
+      [s2, s3],
+    ] as Array<[FightState, FightState]>) {
+      assert.ok(
+        !kinds(
+          deriveFightAudioEvents(prev, next, { lastAttack: null, bossMaxHp: 100 })
+        ).includes('voice:golemAwakens')
+      );
+    }
   });
 
   it('fight won plays core-explosion + golem-defeated (boss death is the core explosion)', () => {

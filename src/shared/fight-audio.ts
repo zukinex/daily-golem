@@ -13,8 +13,10 @@
 //     exposes the core -> core-exposed line (once, by construction).
 //   - double / triple hit: consecutive hits crossed 2 / 3.
 //   - finish-it: boss HP crossed below 25% (first time only).
-//   - golem-awakens: the first boss telegraph starts (deduped to once
-//     per fight by the client — telegraphs recur).
+//   - golem-awakens is NOT derived here: it plays once at FIGHT in
+//     the opening countdown (see game.tsx), not on the first telegraph
+//     — the telegraph trigger could be blocked by a higher-priority
+//     line and the one-time line would then never play (6 Dec 2026).
 //   - player-hit: player HP decreased (a hit actually landed).
 //   - dodge: dodgeReadyAt advanced (dodge accepted; on cooldown the
 //     state is unchanged, so it is silent).
@@ -95,22 +97,17 @@ export const deriveFightAudioEvents = (
     events.push({ kind: 'voice', key: 'finishIt' });
   }
 
-  // 5. First boss telegraph: the golem awakens into action.
-  if (prev.telegraph === null && next.telegraph !== null) {
-    events.push({ kind: 'voice', key: 'golemAwakens' });
-  }
-
-  // 6. Player actually took a hit.
+  // 5. Player actually took a hit.
   if (next.playerHp < prev.playerHp) {
     events.push({ kind: 'playerHit' });
   }
 
-  // 7. Dodge accepted (dodgeReadyAt advanced; on cooldown it is not).
+  // 6. Dodge accepted (dodgeReadyAt advanced; on cooldown it is not).
   if (next.dodgeReadyAt > prev.dodgeReadyAt) {
     events.push({ kind: 'dodge' });
   }
 
-  // 8. Fight won: the boss death is the core explosion.
+  // 7. Fight won: the boss death is the core explosion.
   if (prev.status === 'fighting' && next.status === 'won') {
     events.push({ kind: 'coreExplosion' });
     events.push({ kind: 'voice', key: 'golemDefeated' });

@@ -15,7 +15,7 @@ Satu boss baru tiap hari, sama untuk semua pemain di seluruh dunia. Target kateg
 6. Klik shardling kecil untuk menghancurkannya (+5 HP).
 7. Batas waktu 5 menit. Menang = skor masuk leaderboard harian.
 8. Riwayat pertarungan tersimpan (30 hari terakhir) — lihat "Riwayat" di
-   layar lobby/hasil. Musik "Five Armies" menyala saat fight dimulai;
+   layar lobby/hasil. Musik AI battle loop (Stable Audio) menyala saat fight dimulai;
    tombol Musik di header untuk on/off.
 
 **1 fight per pemain per hari.** Menang = skor terkunci. Kalah = tunggu besok,
@@ -84,6 +84,6 @@ playtest. App tetap private dan tetap lolos syarat.
 ## Kredit
 
 - Game asli: Crystal Golem — Break the Core (Decentraland GAME OVER 2026).
-- Musik: "Five Armies" oleh Kevin MacLeod (CC-BY 4.0) — file `public/music.mp3`
-  (loop 60 detik, sama seperti versi Decentraland); mulai saat fight dimulai
+- Musik: AI battle loop (Stable Audio) — file `public/audio/golem-battle-loop.mp3`
+  (loop 30 detik); mulai saat fight dimulai
   (klik pemain = gesture, jadi lolos aturan autoplay browser); kredit di footer game.

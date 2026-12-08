@@ -59,7 +59,7 @@ const HISTORY_TTL_SECONDS = 35 * 24 * 60 * 60;
 // repeatedly to test fixes (music, minions, leaderboard, balance).
 // The lock code itself stays in place below; flip this to false before
 // upload so the 1-fight-per-day rule is enforced again.
-const ALLOW_REPLAY_FOR_TESTING = true;
+const ALLOW_REPLAY_FOR_TESTING = false;
 
 const playedKey = (username: string, dateKey: string): string =>
   `dg:played:${username}:${dateKey}`;

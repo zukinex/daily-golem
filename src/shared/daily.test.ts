@@ -8,6 +8,12 @@ import {
   weaponFor,
   WEAPON_SETS,
   WEAPON_SPRITE_FILES,
+  WEAPON_CUTOUT_FILES,
+  WEAPON_CUTOUT_FILES_2,
+  WEAPON_GRIP_FILES,
+  WEAPON_GRIP_FILES_2,
+  WEAPON_CUTOUT_GEOMETRY,
+  geometryForWeapon,
   getBossForDate,
   getTomorrowTeaser,
   getWaypoints,
@@ -99,6 +105,150 @@ describe('tier / set rotation', () => {
         WEAPON_SETS.some((s) => s.medium === name || s.hard === name),
         `weapon ${name} has a sprite but no slot uses it`
       );
+    }
+  });
+
+  it('every cutout weapon has a cutout file, geometry, and a slot that uses it', () => {
+    // A3 (6 Dec 2026, Crystal Sword; 7 Dec 2026 rollout to all 12):
+    // a cutout replaces the full-body weapon render in the intact
+    // state too, so the weapon stays pixel-identical in all three
+    // golem states. Revision B (Option B): the cutout is the weapon
+    // in its native pose from the approved full-body render
+    // (cutout-b file, not the v1 upright cutout).
+    assert.equal(
+      WEAPON_CUTOUT_FILES['Crystal Sword'],
+      'golem-weapon-crystal-sword-cutout-b.webp'
+    );
+    for (const weapon of Object.keys(WEAPON_CUTOUT_FILES)) {
+      assert.ok(
+        WEAPON_SPRITE_FILES[weapon],
+        `cutout weapon ${weapon} has no full-body render entry`
+      );
+      assert.ok(
+        WEAPON_SETS.some((s) => s.medium === weapon || s.hard === weapon),
+        `cutout weapon ${weapon} has no slot using it`
+      );
+      assert.ok(
+        WEAPON_CUTOUT_GEOMETRY[weapon],
+        `cutout weapon ${weapon} has no geometry entry`
+      );
+    }
+  });
+
+  it('every grip layer belongs to a cutout weapon and has geometry', () => {
+    // Revision C (6 Dec 2026): the cutout-b blade has no visible
+    // handle, so a grip layer (gripping hand + wrapped handle from
+    // the approved full-body render) sits ABOVE the blade at the
+    // same anchor. Spiked Shield has no grip layer (the shield is
+    // strapped to the forearm; the fist hides behind it).
+    assert.equal(
+      WEAPON_GRIP_FILES['Crystal Sword'],
+      'golem-weapon-crystal-sword-cutout-c.webp'
+    );
+    for (const weapon of Object.keys(WEAPON_GRIP_FILES)) {
+      assert.ok(
+        WEAPON_CUTOUT_FILES[weapon],
+        `grip layer for ${weapon} but no cutout`
+      );
+      const geo = geometryForWeapon(weapon);
+      assert.ok(
+        geo.primary.gripHeight !== null,
+        `grip layer for ${weapon} but geometry has no grip height`
+      );
+    }
+    for (const weapon of Object.keys(WEAPON_GRIP_FILES_2)) {
+      assert.ok(
+        WEAPON_CUTOUT_FILES_2[weapon],
+        `second grip layer for ${weapon} but no second cutout`
+      );
+    }
+  });
+
+  it('every cutout weapon grip point falls inside its layers opaque content', () => {
+    // Revision E (7 Dec 2026): Revision C/D used a grip Y of
+    // 44.84%, which points 150 file-px BELOW the fist — cutout-c
+    // opaque content ends at y=474/1391 = 34.08% — so the fist
+    // rendered ~14 px too high and the sword looked severed
+    // between handle and blade (gap ~6 px at game scale). The
+    // grip point is the point placed on the anchor, so it MUST
+    // fall inside the layer's opaque pixels. Bounds below were
+    // measured from the asset files (alpha > 10); if an asset is
+    // ever re-cut, re-measure and update the bounds here.
+    const opaqueBounds: Record<string, { w: number; h: number; x: [number, number]; y: [number, number] }> = {
+      'golem-weapon-crystal-sword-cutout-b.webp': { w: 627, h: 871, x: [11, 614], y: [10, 859] },
+      'golem-weapon-crystal-sword-cutout-c.webp': { w: 340, h: 1391, x: [7, 217], y: [53, 474] },
+      'golem-weapon-stone-mace-cutout-b.webp': { w: 1232, h: 1056, x: [0, 1231], y: [96, 1040] },
+      'golem-weapon-stone-mace-cutout-c.webp': { w: 1232, h: 1056, x: [0, 741], y: [14, 546] },
+      'golem-weapon-crystal-trident-cutout-b.webp': { w: 1203, h: 852, x: [60, 1198], y: [44, 847] },
+      'golem-weapon-crystal-trident-cutout-c.webp': { w: 1203, h: 852, x: [1, 480], y: [5, 402] },
+      'golem-weapon-crystal-axe-cutout-b.webp': { w: 1232, h: 1150, x: [0, 1231], y: [10, 1141] },
+      'golem-weapon-crystal-axe-cutout-c.webp': { w: 1232, h: 1150, x: [0, 803], y: [231, 548] },
+      'golem-weapon-spiked-chain-cutout-b.webp': { w: 687, h: 873, x: [0, 686], y: [0, 872] },
+      'golem-weapon-spiked-chain-cutout-c.webp': { w: 353, h: 285, x: [0, 352], y: [0, 284] },
+      'golem-weapon-spiked-shield-cutout-b.webp': { w: 735, h: 1335, x: [0, 734], y: [14, 1315] },
+      'golem-weapon-crystal-spear-cutout-b.webp': { w: 400, h: 1610, x: [10, 370], y: [11, 1609] },
+      'golem-weapon-crystal-spear-cutout-c.webp': { w: 400, h: 1610, x: [142, 343], y: [877, 1118] },
+      'golem-weapon-crystal-bow-cutout-b.webp': { w: 1120, h: 1775, x: [3, 1111], y: [7, 1767] },
+      'golem-weapon-crystal-bow-cutout-c.webp': { w: 1120, h: 1775, x: [53, 373], y: [698, 1145] },
+      'golem-weapon-crystal-scythe-cutout-b.webp': { w: 1030, h: 1800, x: [23, 1027], y: [17, 1788] },
+      'golem-weapon-crystal-scythe-cutout-c.webp': { w: 472, h: 430, x: [16, 471], y: [0, 429] },
+      'golem-weapon-crystal-hammer-cutout-b.webp': { w: 800, h: 1136, x: [73, 759], y: [300, 1083] },
+      'golem-weapon-crystal-hammer-cutout-c.webp': { w: 800, h: 1136, x: [8, 311], y: [70, 524] },
+      'golem-weapon-thorn-whip-cutout-b.webp': { w: 1152, h: 726, x: [95, 1151], y: [0, 718] },
+      'golem-weapon-thorn-whip-cutout-c.webp': { w: 280, h: 464, x: [0, 240], y: [19, 462] },
+      'golem-weapon-twin-crystal-swords-cutout-b.webp': { w: 900, h: 686, x: [139, 833], y: [144, 643] },
+      'golem-weapon-twin-crystal-swords-cutout-c.webp': { w: 900, h: 686, x: [0, 451], y: [37, 329] },
+      'golem-weapon-twin-crystal-swords-cutout-b2.webp': { w: 532, h: 1350, x: [46, 462], y: [29, 852] },
+      'golem-weapon-twin-crystal-swords-cutout-c2.webp': { w: 532, h: 1350, x: [199, 531], y: [781, 1322] },
+    };
+    const checkPair = (
+      file: string | undefined,
+      x: string | null,
+      y: string | null
+    ): void => {
+      assert.ok(file, 'cutout/grip file missing');
+      const b = opaqueBounds[file];
+      assert.ok(b, `no measured opaque bounds for ${file}`);
+      assert.ok(x !== null && y !== null, `grip fractions missing for ${file}`);
+      const fx = Number.parseFloat(x) / 100;
+      const fy = Number.parseFloat(y) / 100;
+      assert.ok(
+        fx >= b.x[0] / b.w && fx <= b.x[1] / b.w,
+        `${file} grip x ${x} is outside opaque x ${b.x[0]}-${b.x[1]}/${b.w}`
+      );
+      assert.ok(
+        fy >= b.y[0] / b.h && fy <= b.y[1] / b.h,
+        `${file} grip y ${y} is outside opaque y ${b.y[0]}-${b.y[1]}/${b.h}`
+      );
+    };
+    for (const weapon of Object.keys(WEAPON_CUTOUT_FILES)) {
+      const geo = geometryForWeapon(weapon);
+      checkPair(
+        WEAPON_CUTOUT_FILES[weapon],
+        geo.primary.cutoutGripX,
+        geo.primary.cutoutGripY
+      );
+      if (WEAPON_GRIP_FILES[weapon] !== undefined) {
+        checkPair(
+          WEAPON_GRIP_FILES[weapon],
+          geo.primary.gripGripX,
+          geo.primary.gripGripY
+        );
+      }
+      if (geo.second !== undefined) {
+        checkPair(
+          WEAPON_CUTOUT_FILES_2[weapon],
+          geo.second.cutoutGripX,
+          geo.second.cutoutGripY
+        );
+        if (WEAPON_GRIP_FILES_2[weapon] !== undefined) {
+          checkPair(
+            WEAPON_GRIP_FILES_2[weapon],
+            geo.second.gripGripX,
+            geo.second.gripGripY
+          );
+        }
+      }
     }
   });
 });

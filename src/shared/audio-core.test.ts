@@ -6,6 +6,7 @@ import {
   parseStoredVolumes,
   tapPlaybackRate,
   shouldInterruptVoice,
+  shouldDropVoiceForBuffering,
   shouldClearVoiceOnPlayError,
   sfxPoolDecision,
   VOICE_PRIORITIES,
@@ -49,6 +50,38 @@ describe('tapPlaybackRate', () => {
     assert.equal(tapPlaybackRate(() => 0), 0.97);
     assert.equal(tapPlaybackRate(() => 1), 1.03);
     assert.equal(tapPlaybackRate(() => 0.5), 1.0);
+  });
+});
+
+describe('shouldDropVoiceForBuffering', () => {
+  it('drops an equal-priority line when the current line is still buffering', () => {
+    // VO01 prepareBattle (6) buffering, VO02 golemAwakens (6) fires:
+    // the new line must wait instead of aborting the pending load.
+    assert.equal(shouldDropVoiceForBuffering(6, true, 6), true);
+    // A combo callout must not cut off a buffering armor-shattered line.
+    assert.equal(shouldDropVoiceForBuffering(5, true, 6), true);
+  });
+
+  it('drops a lower-priority line when the current line is still buffering', () => {
+    assert.equal(shouldDropVoiceForBuffering(3, true, 6), true); // golem-defeated buffering, double-hit waits
+    assert.equal(shouldDropVoiceForBuffering(1, true, 6), true); // victory buffering, double-hit waits
+  });
+
+  it('allows a strictly more important line to interrupt a buffering line', () => {
+    assert.equal(shouldDropVoiceForBuffering(6, true, 1), false); // victory cuts in over prepareBattle
+    assert.equal(shouldDropVoiceForBuffering(6, true, 3), false); // golem-defeated cuts in over a combo line
+    assert.equal(shouldDropVoiceForBuffering(5, true, 4), false); // core-exposed cuts in over armor-shattered
+  });
+
+  it('never drops when nothing is buffering', () => {
+    assert.equal(shouldDropVoiceForBuffering(6, false, 6), false);
+    assert.equal(shouldDropVoiceForBuffering(1, false, 6), false);
+    assert.equal(shouldDropVoiceForBuffering(null, false, 6), false);
+  });
+
+  it('never drops when no line owns the channel yet', () => {
+    assert.equal(shouldDropVoiceForBuffering(null, true, 6), false);
+    assert.equal(shouldDropVoiceForBuffering(null, true, 1), false);
   });
 });
 

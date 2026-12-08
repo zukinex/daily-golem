@@ -153,6 +153,22 @@ export const shouldInterruptVoice = (
   !isPlaying || currentPriority === null || newPriority <= currentPriority;
 
 /**
+ * Voice starvation guard (8 Dec 2026): a line that is still buffering
+ * (currentTime 0, readyState < HAVE_FUTURE_DATA) has not sounded yet —
+ * a pause + src swap on the shared voice element aborts its pending
+ * load, so it never sounds, and the next line aborts the same way.
+ * Drop the new line instead, unless it is strictly more important
+ * (lower priority number) than the buffering line. Equal priority
+ * (e.g. combo 6 vs combo 6) must NOT interrupt a buffering line.
+ */
+export const shouldDropVoiceForBuffering = (
+  currentPriority: number | null,
+  isBuffering: boolean,
+  newPriority: number
+): boolean =>
+  isBuffering && currentPriority !== null && newPriority >= currentPriority;
+
+/**
  * Voice play-error ownership rule (6 Dec 2026 AbortError fix).
  * A play() promise may clean up the voice channel (clear the current
  * priority, un-duck the music) only when it still owns the channel:

@@ -2,7 +2,7 @@
 //
 // Three independent channels, each with its own volume (0-1) persisted
 // in localStorage:
-//   - music: the "Five Armies" loop (owned by useMusic, volume read here)
+//   - music: the AI battle loop (owned by useMusic, volume read here)
 //   - sfx:   short effects. A small pool (MAX_SFX_CONCURRENT = 4) with
 //            priorities: a high-priority sound may steal the lowest
 //            slot when the pool is full; a low-priority one is skipped.
@@ -28,6 +28,7 @@ import {
   shouldPlayTap,
   tapPlaybackRate,
   shouldInterruptVoice,
+  shouldDropVoiceForBuffering,
   shouldClearVoiceOnPlayError,
   sfxPoolDecision,
   DEFAULT_VOLUMES,
@@ -241,7 +242,13 @@ export const playTap = (): void => {
  * line starts only when nothing is playing, or when it outranks (or
  * equals) the playing line — a combo callout can never cut off
  * Victory, and Victory always cuts in. Important lines (priority <= 3)
- * duck the music while they play. Never throws.
+ * duck the music while they play. A line that is still buffering
+ * (currentTime 0, readyState < HAVE_FUTURE_DATA) is never aborted by
+ * an equal- or lower-priority line: on a slow connection the pending
+ * load would be killed before the line sounds, and the next line
+ * would kill the same way, silencing every line (8 Dec 2026
+ * voice-channel starvation). Only a strictly more important line may
+ * interrupt a buffering line. Never throws.
  */
 export const playVoice = (key: VoiceKey): void => {
   if (typeof Audio === 'undefined') return;
@@ -249,6 +256,20 @@ export const playVoice = (key: VoiceKey): void => {
   const playing =
     voiceAudio !== null && !voiceAudio.paused && !voiceAudio.ended;
   if (!shouldInterruptVoice(currentVoicePriority, playing, priority)) return;
+  // Voice starvation guard (8 Dec 2026): the element is "playing"
+  // from the moment play() is called, but on a slow connection the
+  // data may not have arrived yet (currentTime 0, readyState <
+  // HAVE_FUTURE_DATA). A pause + src swap now would abort the
+  // pending load, so the line never sounds. Drop the new line
+  // instead — unless it is strictly more important.
+  const buffering =
+    voiceAudio !== null &&
+    !voiceAudio.ended &&
+    voiceAudio.currentTime === 0 &&
+    voiceAudio.readyState < 3; // HAVE_FUTURE_DATA
+  if (shouldDropVoiceForBuffering(currentVoicePriority, buffering, priority)) {
+    return;
+  }
   if (voiceAudio === null) {
     voiceAudio = new Audio();
     voiceAudio.preload = 'auto';
@@ -271,6 +292,14 @@ export const playVoice = (key: VoiceKey): void => {
   // line still clears the channel (see shouldClearVoiceOnPlayError).
   const generation = ++voiceGeneration;
   void voiceAudio.play().catch((err: unknown) => {
+    // 8 Dec 2026: log the rejection so a phone failure is observable
+    // in devtools instead of silent (the starvation bug was invisible
+    // because every aborted line failed quietly).
+    console.warn(
+      '[voice] play() failed',
+      key,
+      err instanceof Error ? err.name : String(err)
+    );
     if (shouldClearVoiceOnPlayError(err, generation, voiceGeneration)) {
       currentVoicePriority = null;
       setMusicDucked(false);
@@ -306,12 +335,21 @@ export const playFightAudioEvent = (event: FightAudioEvent): void => {
 };
 
 /**
- * Warm the audio cache for the whole fight (call on fight start;
+ * Warm the audio cache for the whole fight (call ONCE at lobby mount;
  * fire-and-forget). Every SFX + voice file is fetched in the
  * background so its first real play has no load delay — the fight
  * lasts ~2 minutes, so later sounds are ready long before they fire.
+ * Guarded by a module-level flag: the 18 load() calls must run once
+ * per page load, NOT on every Fight tap (8 Dec 2026 — warming on
+ * every tap fired 18 simultaneous loads that saturated the slow phone
+ * connection exactly when the first announcer line needed to buffer,
+ * starving the voice channel so no line ever sounded).
  */
+let audioWarmed = false;
+
 export const preloadAudio = (): void => {
+  if (audioWarmed) return;
+  audioWarmed = true;
   for (const url of [...Object.values(SFX_URLS), ...Object.values(VOICE_URLS)]) {
     const el = getElement(url);
     if (el !== null) el.load();
